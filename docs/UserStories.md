@@ -307,26 +307,26 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 ## Colour portals and cubes (branch `colour-portals-and-cubes`)
 
 ### US-052 Portals on blue and orange
-- [ ] A portal can be fired onto any blue or orange face (a blue or orange block, a blue or orange side, or a face painted blue or orange by liquid), with room for it as now (two tiles long, open space in front)
-- [ ] That includes the sloped faces of blue and orange slopes (diagonal portals)
-- [ ] Bare dark grey is the only surface that takes no portal; a dark wall painted any colour takes portals
-- [ ] Orange around a portal still bounces and blue around it is still slippery; only the mouth is a portal
+- [x] A portal can be fired onto any blue or orange face (a blue or orange block, a blue or orange side, or a face painted blue or orange by liquid), with room for it as now (two tiles long, open space in front)
+- [x] That includes the sloped faces of blue and orange slopes (diagonal portals)
+- [x] Bare dark grey is the only surface that takes no portal; a dark wall painted any colour takes portals
+- [x] Orange around a portal still bounces and blue around it is still slippery; only the mouth is a portal
 
 ### US-053 Blue cube
-- [ ] A blue cube has no friction on any floor and keeps its speed in the air; on a slope it slides down and speeds up, to the speed cap
-- [ ] It stops dead on that axis against walls, closed doors and other cubes; an orange face bounces it like any box; with the player it behaves exactly as a box does
-- [ ] Otherwise it is a box: pick it up, carry it, take it through portals, press plates
+- [x] A blue cube has no friction on any floor and keeps its speed in the air; on a slope it slides down and speeds up, to the speed cap
+- [x] It stops dead on that axis against walls, closed doors and other cubes; an orange face bounces it like any box; with the player it behaves exactly as a box does
+- [x] Otherwise it is a box: pick it up, carry it, take it through portals, press plates
 
 ### US-054 Orange cube
-- [ ] An orange cube bounces off every wall, floor, ceiling, sloped face and closed door with no speed lost (capped by the speed limit), and only settles once it is barely moving
-- [ ] It does not bounce off other cubes (it stops against them like a box), and with the player it behaves exactly as a box does
-- [ ] Otherwise it is a box; while held it does not bounce
+- [x] An orange cube bounces off every wall, floor, ceiling, sloped face and closed door with no speed lost (capped by the speed limit), and only settles once it is barely moving
+- [x] It does not bounce off other cubes (it stops against them like a box), and with the player it behaves exactly as a box does
+- [x] Otherwise it is a box; while held it does not bounce
 
 ### US-055 Cube pop-out and visuals
 - [ ] The Box button opens a pop-out like Wall: Box, Blue cube, Orange cube; it remembers the last choice and key 5 still places it
 - [ ] Blue and orange cubes are drawn in their colours in play, in the editor and in thumbnails
 
 ### US-056 Leaderboards keep every run that still holds
-- [ ] The physics version goes up to 5; runs on levels with no blue or orange anywhere still play, race as ghosts and count, exactly as now
+- [x] The physics version goes up to 5; runs on levels with no blue or orange anywhere still play, race as ghosts and count, exactly as now
 - [ ] Before deploy each live run on a global level with blue or orange is replayed under the new physics; a run that finishes with the same time stays, one that does not is removed
 - [ ] Runs that stay are marked as the new physics version, so they keep playing, racing as ghosts and counting

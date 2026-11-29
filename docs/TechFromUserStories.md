@@ -460,22 +460,34 @@ portals, colour 40 px past the portal along each edge and none 40 px before it);
 removed.
 
 ## US-052 Portals on blue and orange
-Planned: `isPortalable` in `src/sim/sim.ts` (flat faces) and the diagonal-portal check accept any face whose
-current colour (base or paint) is white, blue or orange, so only bare dark grey refuses. Editor wording in
-`src/app/editor.ts`.
+`src/sim/sim.ts`: new `takesPortal(fk)` (base white, or painted white, blue or orange) is used by `isPortalable`
+(flat portals) and `placeDiagonal` (sloped faces), so bare dark grey is the only face that refuses. Paint is
+per face and only the mouth cells open, so bounce and slip around a portal are untouched. Unit:
+`tests/unit/cubes.test.ts` (blue, orange and white walls, an orange side, dark walls painted by each liquid,
+blue and orange diagonal portals, walking through a portal on orange, orange still bouncing a box beside a
+portal, blue still building speed on a floor with a portal in it); checked red with the old white-only rule.
 
 ## US-053 Blue cube
-Planned: `BoxObj` gains an optional `paint` (absent for a plain box, so old levels keep their hash) in
-`src/sim/level.ts`; `src/sim/sim.ts` skips ground friction for a blue cube.
+`src/sim/level.ts`: `BoxObj.paint` (BLUE or ORANGE, absent for a plain box, so old levels keep their hash);
+`canonicalLevel` and `parseLevel` carry and check it. `src/sim/sim.ts`: `Box.paint`; a blue cube skips ground
+friction (slopes and air were already frictionless for boxes). Unit: `tests/unit/cubes.test.ts` (keeps sliding
+where a box stops, stops dead at a wall, bounced by orange at full speed, slope speed within the cap, can be
+picked up); checked red with friction put back.
 
 ## US-054 Orange cube
-Planned: `moveBody` treats every solid tile, slope and door hit as orange for an orange cube (not other bodies).
+`src/sim/sim.ts`: `moveAxis` records `hitBody` when another body stopped the move; `hitOrange(b)` (used by every
+bounce check in `moveBody`) is true for an orange face, or for an orange cube hitting anything but a body:
+walls, slopes, closed doors and the portal-mouth edge. Held cubes move with bounce off, so they never bounce.
+Unit: `tests/unit/cubes.test.ts` (keeps bouncing off the floor, full speed off a dark wall, off a door, 45° off a
+slope, no bounce off another box, held stays held); checked red with the old orange-only check.
 
 ## US-055 Cube pop-out and visuals
 Planned: Box pop-out in `src/app/editor.ts`, cube colours in `src/app/render.ts` (also used by thumbnails).
 
 ## US-056 Leaderboards keep every run that still holds
-Planned: `SIM_VERSION` 5; per-version "same unless" rules in `src/sim/replay.ts` (v4 same on levels without blue
-or orange, v3 same without blue or orange); a script replays live runs under the new sim and a migration deletes
-the ones that changed.
+`SIM_VERSION` 5. `SAME_WITHOUT_BLUE` became `OLDER_PHYSICS` in `src/sim/sim.ts` (version 3: differs on blue
+and on colour; version 4: on colour), read by `physicsMatch` in `src/sim/replay.ts` with `levelUsesBlue` and the
+new `levelUsesColour` (`src/sim/level.ts`: blue or orange block or side, blue or orange dispenser, coloured
+cube). Unit: `tests/unit/cubes.test.ts` (plain box form and hash unchanged, what counts as colour, v4 and v3
+accepted on a plain level and refused on an orange one). Still to do: the live re-check and migration.
 
