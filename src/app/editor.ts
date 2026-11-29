@@ -2,7 +2,7 @@ import { mount, navigate } from './router';
 import { el, promptBox, toast, pickJsonFile } from './ui';
 import {
   beginFrame, drawBackdrop, drawTiles, levelFaceLook, drawLevelObject, objectBounds, screenToWorld, visibleRect,
-  CHANNEL_COLOURS, CHANNEL_NAMES, LIQUID_NAMES, type Camera,
+  CHANNEL_COLOURS, CHANNEL_NAMES, LIQUID_NAMES, BOX_LOOK, type Camera,
 } from './render';
 import { getLevel, saveLevel, getBest, type LocalLevel } from './storage';
 import { startPlay } from './play';
@@ -122,6 +122,43 @@ function storeWall(w: WallCfg): void {
   }
 }
 
+/** What the Box tool places: a plain box (0), a blue cube or an orange cube. */
+type BoxPaint = 0 | typeof BLUE | typeof ORANGE;
+const BOX_CHOICES: { paint: BoxPaint; name: string; title: string }[] = [
+  { paint: 0, name: 'Box', title: 'Box' },
+  { paint: BLUE, name: 'Blue cube', title: 'Blue cube: slides on everything, never slows down' },
+  { paint: ORANGE, name: 'Orange cube', title: 'Orange cube: bounces off everything' },
+];
+const BOX_KEY = '2dholes.box';
+
+function loadBoxPaint(): BoxPaint {
+  try {
+    const v = Number(localStorage.getItem(BOX_KEY));
+    if (BOX_CHOICES.some((c) => c.paint === v)) return v as BoxPaint;
+  } catch {
+    /* ignore */
+  }
+  return 0;
+}
+
+function storeBoxPaint(v: BoxPaint): void {
+  try {
+    localStorage.setItem(BOX_KEY, String(v));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** A square picture of a box or cube, for the toolbar button and the pop-out. */
+function boxIcon(paint: BoxPaint, size = 16): HTMLSpanElement {
+  const [frame, face] = BOX_LOOK[paint];
+  const icon = el('span', { class: 'box-swatch' });
+  icon.style.width = icon.style.height = `${size - 4}px`;
+  icon.style.background = face;
+  icon.style.border = `3px solid ${frame}`;
+  return icon;
+}
+
 /** Remembered camera per level, so coming back from play keeps your view. */
 const camMemory = new Map<string, Camera>();
 
@@ -149,6 +186,7 @@ export function showEditor(id: string): boolean {
 
     let tool: Tool = 'wall';
     let wall: WallCfg = loadWall();
+    let boxPaint: BoxPaint = loadBoxPaint();
     let snap = loadSnap();
     let channel = 0;
     let selected: number | null = null;
@@ -202,16 +240,24 @@ export function showEditor(id: string): boolean {
     const wallIconSlot = el('span', { class: 'tool-icon icon-wall' });
     const wallLabel = el('span', { class: 'tool-label' }, 'Wall');
     const flyout = el('div', { class: 'flyout hidden', 'data-testid': 'wall-flyout' });
+    const boxIconSlot = el('span', { class: 'tool-icon icon-cube' });
+    const boxLabel = el('span', { class: 'tool-label' }, 'Box');
+    const boxFlyout = el('div', { class: 'flyout hidden', 'data-testid': 'box-flyout' });
     for (const t of TOOLS) {
       const isWall = t.id === 'wall';
+      const isBox = t.id === 'box';
       const b = el('button', {
         class: 'tool', 'data-tool': t.id,
-        title: isWall ? 'Wall: click for full, one side or slope, then a colour (1, 2, B, O)' : `${t.label} (${t.key})`,
+        title: isWall ? 'Wall: click for full, one side or slope, then a colour (1, 2, B, O)'
+          : isBox ? 'Box: click for a box, a blue cube or an orange cube (5)' : `${t.label} (${t.key})`,
         onclick: () => {
           setTool(t.id);
           if (isWall) toggleFlyout();
+          if (isBox) toggleBoxFlyout();
         },
-      }, isWall ? wallIconSlot : el('span', { class: `tool-icon icon-${t.id}` }), isWall ? wallLabel : el('span', { class: 'tool-label' }, t.label));
+      },
+      isWall ? wallIconSlot : isBox ? boxIconSlot : el('span', { class: `tool-icon icon-${t.id}` }),
+      isWall ? wallLabel : isBox ? boxLabel : el('span', { class: 'tool-label' }, t.label));
       toolButtons.set(t.id, b);
       toolbar.append(b);
       if (t.id === 'erase') toolbar.append(el('div', { class: 'tool-sep' }));
@@ -251,6 +297,7 @@ export function showEditor(id: string): boolean {
       flyout.replaceChildren(...rows);
     };
     function toggleFlyout() {
+      boxFlyout.classList.add('hidden');
       if (!flyout.classList.contains('hidden')) return closeFlyout();
       flyMode = wall.mode;
       renderFlyout();
@@ -258,6 +305,34 @@ export function showEditor(id: string): boolean {
       flyout.style.top = `${b.offsetTop - toolbar.scrollTop}px`;
       flyout.classList.remove('hidden');
     }
+    // ------------------------------------------------------------- box pop-out
+    const paintBoxButton = () => {
+      boxIconSlot.replaceChildren(boxIcon(boxPaint));
+      boxLabel.textContent = BOX_CHOICES.find((c) => c.paint === boxPaint)!.name;
+    };
+    const closeBoxFlyout = () => boxFlyout.classList.add('hidden');
+    function toggleBoxFlyout() {
+      closeFlyout();
+      if (!boxFlyout.classList.contains('hidden')) return closeBoxFlyout();
+      boxFlyout.replaceChildren(el('div', { class: 'fly-step' },
+        el('div', { class: 'fly-label' }, 'Box'),
+        el('div', { class: 'fly-row' }, ...BOX_CHOICES.map(({ paint, title }) =>
+          el('button', {
+            class: `fly-btn ${paint === boxPaint ? 'on' : ''}`, title, 'aria-label': title, 'data-testid': `fly-box-${paint}`,
+            onclick: () => {
+              boxPaint = paint;
+              storeBoxPaint(paint);
+              paintBoxButton();
+              closeBoxFlyout();
+              setTool('box');
+            },
+          }, boxIcon(paint, 22))))));
+      const b = toolButtons.get('box')!;
+      boxFlyout.style.top = `${b.offsetTop - toolbar.scrollTop}px`;
+      boxFlyout.classList.remove('hidden');
+    }
+    paintBoxButton();
+
     function setWall(cfg: WallCfg) {
       wall = cfg;
       storeWall(wall);
@@ -274,7 +349,7 @@ export function showEditor(id: string): boolean {
             nameBtn,
             el('span', { class: 'mode-chip' }, 'Creator')),
           el('div', { class: 'topbar-right' }, snapBtn, undoBtn, redoBtn, loadReplayBtn, bestBtn, playWrap)),
-        el('div', { class: 'editor-body' }, toolbar, flyout, el('div', { class: 'canvas-wrap' }, canvas, status, props))));
+        el('div', { class: 'editor-body' }, toolbar, flyout, boxFlyout, el('div', { class: 'canvas-wrap' }, canvas, status, props))));
 
     function refreshChrome() {
       snapBtn.textContent = `Snap to grid: ${snap ? 'On' : 'Off'}`;
@@ -641,9 +716,14 @@ export function showEditor(id: string): boolean {
           o = { id: id2, kind: 'start', x, y };
           break;
         }
-        case 'finish': case 'box': {
-          const [x, y] = anchor(tool, wx, wy);
-          o = { id: id2, kind: tool, x, y };
+        case 'finish': {
+          const [x, y] = anchor('finish', wx, wy);
+          o = { id: id2, kind: 'finish', x, y };
+          break;
+        }
+        case 'box': {
+          const [x, y] = anchor('box', wx, wy);
+          o = boxPaint ? { id: id2, kind: 'box', x, y, paint: boxPaint } : { id: id2, kind: 'box', x, y };
           break;
         }
         case 'plate': {
@@ -705,6 +785,7 @@ export function showEditor(id: string): boolean {
 
     const onMouseDown = (e: MouseEvent) => {
       closeFlyout();
+      closeBoxFlyout();
       if (e.button === 1) {
         e.preventDefault();
         panning = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
@@ -944,7 +1025,7 @@ export function showEditor(id: string): boolean {
         changed();
         return;
       }
-      if (k === 'escape') { closeFlyout(); selected = null; letGo(); refreshChrome(); return; }
+      if (k === 'escape') { closeFlyout(); closeBoxFlyout(); selected = null; letGo(); refreshChrome(); return; }
       if (WALL_KEYS[k]) { setWall({ ...wall, mode: 'full', colour: WALL_KEYS[k] }); return; }
       if (k === 'p') { play(); return; }
       if (k === 'g') { snap = !snap; storeSnap(snap); refreshChrome(); return; }
@@ -1014,7 +1095,7 @@ function titleOf(o: LevelObject): string {
   switch (o.kind) {
     case 'start': return 'Start';
     case 'finish': return 'Finish';
-    case 'box': return 'Box';
+    case 'box': return o.paint === BLUE ? 'Blue cube' : o.paint === ORANGE ? 'Orange cube' : 'Box';
     case 'plate': return 'Pressure plate';
     case 'door': return 'Multi-lock door';
     case 'dispenser': return `${LIQUID_NAMES[o.liquid]} dispenser`;

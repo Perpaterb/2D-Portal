@@ -1,7 +1,7 @@
 // Replays are the per-tick inputs of a run, run-length encoded. The time of a run is
 // never stored as trusted data: it is worked out by re-running the replay.
-import { Sim, SIM_VERSION, SAME_WITHOUT_BLUE, MAX_TICKS, IN_MASK, type TickInput } from './sim';
-import { levelHash, levelUsesBlue, type LevelData } from './level';
+import { Sim, SIM_VERSION, OLDER_PHYSICS, MAX_TICKS, IN_MASK, type TickInput } from './sim';
+import { levelHash, levelUsesBlue, levelUsesColour, type LevelData } from './level';
 
 export const REPLAY_FORMAT = '2dholes-replay';
 
@@ -66,7 +66,10 @@ export class ReplayReader {
 
 /** Whether a replay made with physics version `sim` plays the same today on this level. */
 export function physicsMatch(sim: number, level: LevelData): boolean {
-  return sim === SIM_VERSION || (SAME_WITHOUT_BLUE.includes(sim) && !levelUsesBlue(level));
+  if (sim === SIM_VERSION) return true;
+  const older = OLDER_PHYSICS[sim];
+  if (!older) return false;
+  return !(older.blue && levelUsesBlue(level)) && !(older.colour && levelUsesColour(level));
 }
 
 const OLD_PHYSICS = 'This replay was made with a different version of the game physics';

@@ -458,3 +458,56 @@ view itself is untouched. The lines are recorded in `lastViewEdges` and publishe
 (`src/app/play.ts`, `src/app/router.ts`). E2E: `tests/e2e/portals.spec.ts` (US-051: two edges per view, both
 portals, colour 40 px past the portal along each edge and none 40 px before it); checked red with the stroke
 removed.
+
+## US-052 Portals on blue and orange
+`src/sim/sim.ts`: new `takesPortal(fk)` (base white, or painted white, blue or orange) is used by `isPortalable`
+(flat portals) and `placeDiagonal` (sloped faces), so bare dark grey is the only face that refuses. Paint is
+per face and only the mouth cells open, so bounce and slip around a portal are untouched. Unit:
+`tests/unit/cubes.test.ts` (blue, orange and white walls, an orange side, dark walls painted by each liquid,
+blue and orange diagonal portals, walking through a portal on orange, orange still bouncing a box beside a
+portal, blue still building speed on a floor with a portal in it); checked red with the old white-only rule.
+
+## US-053 Blue cube
+`src/sim/level.ts`: `BoxObj.paint` (BLUE or ORANGE, absent for a plain box, so old levels keep their hash);
+`canonicalLevel` and `parseLevel` carry and check it. `src/sim/sim.ts`: `Box.paint`; a blue cube skips ground
+friction (slopes and air were already frictionless for boxes). Unit: `tests/unit/cubes.test.ts` (keeps sliding
+where a box stops, stops dead at a wall, bounced by orange at full speed, slope speed within the cap, can be
+picked up); checked red with friction put back.
+
+## US-054 Orange cube
+`src/sim/sim.ts`: `moveAxis` records `hitBody` when another body stopped the move; `hitOrange(b)` (used by every
+bounce check in `moveBody`) is true for an orange face, or for an orange cube hitting anything but a body:
+walls, slopes, closed doors and the portal-mouth edge. Held cubes move with bounce off, so they never bounce.
+Unit: `tests/unit/cubes.test.ts` (keeps bouncing off the floor, full speed off a dark wall, off a door, 45° off a
+slope, no bounce off another box, held stays held); checked red with the old orange-only check.
+
+## US-055 Cube pop-out and visuals
+`src/app/editor.ts`: the Box tool button opens a pop-out (`box-flyout`, buttons `fly-box-0/1/2`) like the Wall
+one; the choice is kept in `localStorage` (`2dholes.box`) and shown on the button, key 5 picks the Box tool
+with it, placed boxes carry `paint`, and the props title says Blue cube or Orange cube. `src/app/render.ts`:
+`BOX_LOOK` frame and face colours by paint, used by `drawBox` in play, the editor and thumbnails;
+`src/app/style.css` `.box-swatch` for the icons. `README.md` describes the cubes and the wider portal rule.
+
+E2E for US-052 to US-055: `tests/e2e/cubes.spec.ts` (portals on blue and orange walls built in the editor and
+none on dark grey; a thrown blue cube keeps its speed on a dark floor where a plain box stops; an orange cube
+keeps bouncing; the pop-out, key 5, the remembered choice and both colours in the thumbnail). All but the dark
+grey check went red with the sim rules and the cube colours taken back out.
+
+## US-056 Leaderboards keep every run that still holds
+`SIM_VERSION` 5. `SAME_WITHOUT_BLUE` became `OLDER_PHYSICS` in `src/sim/sim.ts` (version 3: differs on blue
+and on colour; version 4: on colour), read by `physicsMatch` in `src/sim/replay.ts` with `levelUsesBlue` and the
+new `levelUsesColour` (`src/sim/level.ts`: blue or orange block or side, blue or orange dispenser, coloured
+cube). Unit: `tests/unit/cubes.test.ts` (plain box form and hash unchanged, what counts as colour, v4 and v3
+accepted on a plain level and refused on an orange one).
+
+`scripts/recheck-runs.ts` (run with `npx vite-node`, public URL and key in `SUPABASE_URL` / `SUPABASE_ANON_KEY`)
+replays every live run on a level that uses colour as version 5 and keeps it only if it finishes in exactly its
+leaderboard ticks; `--sql <file>` writes the migration. It went red as it should with gravity nudged to 97 (5 of
+10 dropped). Migration `supabase/migrations/20261129000000_recheck_colour_runs.sql`: on levels with blue or
+orange (tiles, sides, dispensers, cubes) the re-checked runs move to `sim` 5 and every other older run is deleted,
+so a run sent after the check never lingers unplayable. Server: `tests/server/api.test.ts` runs the committed
+migration with `psql` (its keep list swapped for one seeded run) over plain, white-dispenser, orange block,
+blue block, orange side, orange dispenser and cube levels; checked red with orange left out of the tile test.
+E2E: `tests/e2e/global.spec.ts` (a leaderboard run turned into version 4 still watches to the same time on a
+plain level); checked red with version 4 removed from `OLDER_PHYSICS`.
+

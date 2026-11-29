@@ -11,12 +11,16 @@ import {
 } from './level';
 
 /** Bump whenever a change would alter the outcome of an existing replay. */
-export const SIM_VERSION = 4;
+export const SIM_VERSION = 5;
 /**
- * Older physics versions that only differ from this one on blue (version 3: blue stopped at run speed).
- * Their replays still play exactly the same on a level with no blue in it.
+ * Older physics versions whose replays still play exactly the same on some levels: `blue` means it
+ * differs from today on blue, `colour` on anything blue or orange. Version 3: blue stopped at run
+ * speed; version 4: portals only went on white.
  */
-export const SAME_WITHOUT_BLUE = [3];
+export const OLDER_PHYSICS: Record<number, { blue?: boolean; colour?: boolean }> = {
+  3: { blue: true, colour: true },
+  4: { colour: true },
+};
 
 // ---- tuning, all in sub-units (1 px = 256) per tick (60 Hz) ----
 export const GRAVITY = 96;
@@ -109,6 +113,8 @@ export interface Player extends Body {
 
 export interface Box extends Body {
   held: boolean;
+  /** 0 for a plain box, BLUE for a blue cube (no friction), ORANGE for an orange cube (bounces off everything) */
+  paint: number;
 }
 
 export interface Particle extends Body {
@@ -290,6 +296,8 @@ export class Sim {
   // scratch results from moveAxis, reused to avoid allocations
   private hitBlocked = false;
   private hitPaint = 0;
+  /** the last move was stopped by another body rather than a wall, door or portal edge */
+  private hitBody = false;
   private hitKey = -1;
   private hitFace = 0;
   private hitTile = false;
@@ -329,7 +337,7 @@ export class Sim {
           this.finishes.push({ x: o.x * SUB, y: o.y * SUB });
           break;
         case 'box':
-          this.boxes.push(this.makeBody(o.id, o.x * SUB, o.y * SUB - BOX_H, BOX_H, BOX_H, { held: false }) as Box);
+          this.boxes.push(this.makeBody(o.id, o.x * SUB, o.y * SUB - BOX_H, BOX_H, BOX_H, { held: false, paint: o.paint ?? 0 }) as Box);
           break;
         case 'plate':
           this.plates.push({ id: o.id, x: o.x * SUB, y: o.y * SUB, channel: o.channel, pressed: false });
@@ -614,7 +622,7 @@ export class Sim {
         }
       } else {
         if (b.ground && b.groundSlope) b.vx += b.groundSlope * SLOPE_ACCEL; // boxes slide down slopes
-        else if (b.ground) b.vx = towardsZero(b.vx, b.groundPaint === BLUE ? SLIP_FRICTION : BOX_FRICTION);
+        else if (b.ground && b.paint !== BLUE) b.vx = towardsZero(b.vx, b.groundPaint === BLUE ? SLIP_FRICTION : BOX_FRICTION);
         b.vy += GRAVITY;
         if (!b.ground) this.magnetise(b, others);
         this.moveBody(b, others, true);
@@ -896,7 +904,13 @@ export class Sim {
     // a slope's flat sides work like any wall; its sloped face takes no flat portal
     if (shape && isOpenFace(shape, face)) return false;
     const fk = k * 4 + face;
-    return this.baseOf(fk) === WHITE || this.paint.get(fk) === WHITE;
+    return this.takesPortal(fk);
+  }
+
+  /** Every face takes portals except bare dark grey: white, and anything painted (white, blue or orange). */
+  private takesPortal(fk: number): boolean {
+    const pnt = this.paint.get(fk);
+    return this.baseOf(fk) === WHITE || pnt === WHITE || pnt === BLUE || pnt === ORANGE;
   }
 
   private validPair(i: number, sx: number, sy: number, n: number, tx: number, ty: number): boolean {
@@ -937,7 +951,7 @@ export class Sim {
 
   /**
    * A shot on a slope's sloped face: the portal needs this slope and the next one along the
-   * line (same shape, white), with open space in front of both.
+   * line (same shape, any colour but bare dark grey), with open space in front of both.
    */
   private placeDiagonal(i: number, cx: number, cy: number, shape: number, hx: number, hy: number): boolean {
     const [nx, ny] = SLOPE_NORMALS[shape - 1];
@@ -951,7 +965,7 @@ export class Sim {
         const k = cellKey(x, y);
         if (this.slopes.get(k) !== shape || this.doorAt.has(k)) return false;
         const fk = k * 4 + hypFace(shape);
-        if (this.baseOf(fk) !== WHITE && this.paint.get(fk) !== WHITE) return false;
+        if (!this.takesPortal(fk)) return false;
         // the space in front of the sloped face must be open
         for (const [fx, fy] of [[x + nx, y], [x, y + ny]]) {
           const f = cellKey(fx, fy);
@@ -1150,6 +1164,7 @@ export class Sim {
    */
   private moveAxis(b: Body, delta: number, axis: number, obstacles: Body[]): void {
     this.hitBlocked = false;
+    this.hitBody = false;
     this.hitPaint = 0;
     this.hitKey = -1;
     this.hitTile = false;
@@ -1247,6 +1262,7 @@ export class Sim {
       if (sign > 0 ? edge >= oldEdge && edge < limit : edge <= oldEdge && edge > limit) {
         limit = edge;
         this.hitBlocked = true;
+        this.hitBody = true;
         this.hitTile = false;
         this.hitKey = -1;
         this.hitPaint = 0;
@@ -1276,7 +1292,7 @@ export class Sim {
       this.moveAxis(b, sx, 0, obstacles);
       if (this.hitBlocked) {
         const shape = this.hitSlope;
-        if (shape && bounce && this.hitPaint === ORANGE && reflectOff(b, shape)) {
+        if (shape && bounce && this.hitOrange(b) && reflectOff(b, shape)) {
           // bounced off the sloped face
         } else if (shape) {
           // run up (or along) the sloped face with the distance left over
@@ -1285,15 +1301,15 @@ export class Sim {
           this.moveAxis(b, ny * left, 1, obstacles);
           if (!this.hitBlocked) this.moveAxis(b, Math.sign(sx) * left, 0, obstacles);
           if (this.hitBlocked && b.x === x0) b.vx = 0;
-        } else if (bounce && this.hitPaint === ORANGE && Math.abs(b.vx) > BOUNCE_MIN) b.vx = -b.vx; // orange keeps all its speed
+        } else if (bounce && this.hitOrange(b) && Math.abs(b.vx) > BOUNCE_MIN) b.vx = -b.vx; // orange keeps all its speed
         else b.vx = 0;
       }
       this.moveAxis(b, sy, 1, obstacles);
       if (this.hitBlocked) {
         const shape = this.hitSlope;
-        if (shape && bounce && this.hitPaint === ORANGE && reflectOff(b, shape)) {
+        if (shape && bounce && this.hitOrange(b) && reflectOff(b, shape)) {
           // bounced off the sloped face
-        } else if (!shape && bounce && this.hitPaint === ORANGE && Math.abs(b.vy) > BOUNCE_MIN) {
+        } else if (!shape && bounce && this.hitOrange(b) && Math.abs(b.vy) > BOUNCE_MIN) {
           b.vy = -b.vy;
         } else {
           if (b.vy > 0) this.land(b, shape);
@@ -1310,6 +1326,11 @@ export class Sim {
       }
       this.checkTeleport(b, d0);
     }
+  }
+
+  /** The last move hit something that bounces this body: an orange face, or any wall for an orange cube. */
+  private hitOrange(b: Body): boolean {
+    return this.hitPaint === ORANGE || ((b as Box).paint === ORANGE && !this.hitBody);
   }
 
   private land(b: Body, shape: number): void {

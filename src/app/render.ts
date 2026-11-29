@@ -6,7 +6,7 @@ import {
   type LevelObject, type TileInfo,
 } from '../sim/level';
 import {
-  Sim, PLAYER_HW, PLAYER_HH, BOX_H, PLATE_HW, FINISH_HW, FINISH_H, type Portal, type Body,
+  Sim, PLAYER_HW, PLAYER_HH, BOX_H, PLATE_HW, FINISH_HW, FINISH_H, type Portal, type Body, type Box,
 } from '../sim/sim';
 import {
   crossings, visibleSpans, viewWedge, viewAffine, teleportAffine, applyAffine, simSolid, frontDistance, faceAxes, centrePx,
@@ -289,11 +289,19 @@ export function drawFinish(ctx: CanvasRenderingContext2D, x: number, y: number):
   ctx.fillText('EXIT', x, y - hgt - 4);
 }
 
-export function drawBox(ctx: CanvasRenderingContext2D, cx: number, cy: number, held = false): void {
+/** Frame and face colours of a plain box, a blue cube and an orange cube (by paint). */
+export const BOX_LOOK: Record<number, [string, string]> = {
+  0: ['#7f8b99', '#d8dfe7'],
+  [BLUE]: ['#1d4fb8', '#2f7bff'],
+  [ORANGE]: ['#b85a0c', '#ff8a1f'],
+};
+
+export function drawBox(ctx: CanvasRenderingContext2D, cx: number, cy: number, held = false, paint = 0): void {
   const s = BOX_H / SUB;
-  ctx.fillStyle = '#7f8b99';
+  const [frame, face] = BOX_LOOK[paint] ?? BOX_LOOK[0];
+  ctx.fillStyle = frame;
   ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
-  ctx.fillStyle = '#d8dfe7';
+  ctx.fillStyle = face;
   ctx.fillRect(cx - s + 3, cy - s + 3, s * 2 - 6, s * 2 - 6);
   ctx.fillStyle = held ? '#36e3d2' : '#8995a3';
   ctx.fillRect(cx - 4, cy - 4, 8, 8);
@@ -357,7 +365,7 @@ export function drawLevelObject(ctx: CanvasRenderingContext2D, o: LevelObject): 
   switch (o.kind) {
     case 'start': return drawStart(ctx, o.x, o.y);
     case 'finish': return drawFinish(ctx, o.x, o.y);
-    case 'box': return drawBox(ctx, o.x, o.y - BOX_H / SUB);
+    case 'box': return drawBox(ctx, o.x, o.y - BOX_H / SUB, false, o.paint ?? 0);
     case 'plate': return drawPlate(ctx, o.x, o.y, o.channel, false);
     case 'door': return drawDoor(ctx, o.cx, o.cy, o.channel, false);
     case 'dispenser': return drawDispenser(ctx, o.x, o.y, o.liquid, o.dir, o.channel, o.defaultOn);
@@ -472,7 +480,7 @@ export let lastViewEdges: [number, number, number, number, number][] = [];
 function drawBody(ctx: CanvasRenderingContext2D, sim: Sim, b: Body): void {
   const p = sim.player;
   if (b === p) drawPlayer(ctx, p.x / SUB, p.y / SUB, p.aimX, p.aimY, p.facing, false);
-  else drawBox(ctx, b.x / SUB, b.y / SUB, p.holding === b);
+  else drawBox(ctx, b.x / SUB, b.y / SUB, p.holding === b, (b as Box).paint);
 }
 
 /** One copy of the world: everything except views through portals. */

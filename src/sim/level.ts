@@ -95,7 +95,8 @@ const LEGACY_MAX_CAP = 400;
 // bottom-centre (feet on the floor); for dispensers it is the centre.
 export interface StartObj { id: number; kind: 'start'; x: number; y: number }
 export interface FinishObj { id: number; kind: 'finish'; x: number; y: number }
-export interface BoxObj { id: number; kind: 'box'; x: number; y: number }
+/** A box; `paint` makes it a blue cube (no friction) or an orange cube (bounces off everything). */
+export interface BoxObj { id: number; kind: 'box'; x: number; y: number; paint?: typeof BLUE | typeof ORANGE }
 export interface PlateObj { id: number; kind: 'plate'; x: number; y: number; channel: number }
 export interface DoorObj { id: number; kind: 'door'; cx: number; cy: number; channel: number }
 export interface DispenserObj {
@@ -150,8 +151,10 @@ function canonicalObject(o: LevelObject): LevelObject {
   switch (o.kind) {
     case 'start':
     case 'finish':
-    case 'box':
       return { id: o.id, kind: o.kind, x: o.x, y: o.y } as LevelObject;
+    case 'box':
+      // a plain box has no paint key, so levels from before cubes keep their hash
+      return o.paint ? { id: o.id, kind: 'box', x: o.x, y: o.y, paint: o.paint } : { id: o.id, kind: 'box', x: o.x, y: o.y };
     case 'plate':
       return { id: o.id, kind: 'plate', x: o.x, y: o.y, channel: o.channel };
     case 'door':
@@ -179,6 +182,18 @@ export function levelUsesBlue(level: LevelData): boolean {
     if (info.kind === BLUE_BLOCK || info.sides?.includes(BLUE_BLOCK)) return true;
   }
   return level.objects.some((o) => o.kind === 'dispenser' && o.liquid === BLUE);
+}
+
+/**
+ * Whether anything in the level is or can make blue or orange: a block or side of either colour, a
+ * dispenser of either, or a blue or orange cube.
+ */
+export function levelUsesColour(level: LevelData): boolean {
+  for (const t of level.tiles) {
+    const info = tileInfo(t);
+    for (const c of [BLUE_BLOCK, ORANGE_BLOCK] as const) if (info.kind === c || info.sides?.includes(c)) return true;
+  }
+  return level.objects.some((o) => (o.kind === 'dispenser' && o.liquid !== WHITE) || (o.kind === 'box' && !!o.paint));
 }
 
 export function levelHash(level: LevelData): string {
@@ -217,6 +232,7 @@ export function parseLevel(raw: unknown): LevelData {
     if ((o.kind === 'plate' || o.kind === 'door' || o.kind === 'dispenser') && (o.channel < 0 || o.channel >= CHANNEL_COUNT)) {
       throw new Error('Bad channel');
     }
+    if (o.kind === 'box' && o.paint !== undefined && o.paint !== BLUE && o.paint !== ORANGE) throw new Error('Bad box');
     if (o.kind === 'dispenser') {
       if (![BLUE, ORANGE, WHITE].includes(o.liquid) || typeof o.defaultOn !== 'boolean' || !isInt(o.dir) || o.dir < 0 || o.dir > 3) {
         throw new Error('Bad dispenser');
