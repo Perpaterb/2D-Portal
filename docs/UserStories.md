@@ -314,12 +314,12 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 
 ### US-053 Blue cube
 - [ ] A blue cube has no friction on any floor and keeps its speed in the air; on a slope it slides down and speeds up, to the speed cap
-- [ ] It stops dead on that axis against walls, closed doors, other cubes and the player; an orange face bounces it like any box
+- [ ] It stops dead on that axis against walls, closed doors and other cubes; an orange face bounces it like any box; with the player it behaves exactly as a box does
 - [ ] Otherwise it is a box: pick it up, carry it, take it through portals, press plates
 
 ### US-054 Orange cube
 - [ ] An orange cube bounces off every wall, floor, ceiling, sloped face and closed door with no speed lost (capped by the speed limit), and only settles once it is barely moving
-- [ ] It does not bounce off the player or other cubes: against those it stops like a box
+- [ ] It does not bounce off other cubes (it stops against them like a box), and with the player it behaves exactly as a box does
 - [ ] Otherwise it is a box; while held it does not bounce
 
 ### US-055 Cube pop-out and visuals
@@ -329,3 +329,4 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 ### US-056 Leaderboards keep every run that still holds
 - [ ] The physics version goes up to 5; runs on levels with no blue or orange anywhere still play, race as ghosts and count, exactly as now
 - [ ] Before deploy each live run on a global level with blue or orange is replayed under the new physics; a run that finishes with the same time stays, one that does not is removed
+- [ ] Runs that stay are marked as the new physics version, so they keep playing, racing as ghosts and counting
