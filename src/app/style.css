@@ -89,6 +89,7 @@ button { font: inherit; }
 .icon-start { background: var(--ok); }
 .icon-finish { background: #ffd54d; }
 .icon-box { background: #d8dfe7; border: 3px solid #7f8b99; }
+.box-swatch { display: inline-block; box-sizing: border-box; }
 .icon-plate { height: 6px; margin: 5px 0; background: #ff5a5a; }
 .icon-door { background: repeating-linear-gradient(90deg, #ff5a5a 0 2px, transparent 2px 5px); border: 1px solid #ff5a5a; }
 .icon-disp-blue { background: #2f7bff; border-radius: 50%; }

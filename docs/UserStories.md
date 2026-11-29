@@ -323,8 +323,8 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 - [x] Otherwise it is a box; while held it does not bounce
 
 ### US-055 Cube pop-out and visuals
-- [ ] The Box button opens a pop-out like Wall: Box, Blue cube, Orange cube; it remembers the last choice and key 5 still places it
-- [ ] Blue and orange cubes are drawn in their colours in play, in the editor and in thumbnails
+- [x] The Box button opens a pop-out like Wall: Box, Blue cube, Orange cube; it remembers the last choice and key 5 still places it
+- [x] Blue and orange cubes are drawn in their colours in play, in the editor and in thumbnails
 
 ### US-056 Leaderboards keep every run that still holds
 - [x] The physics version goes up to 5; runs on levels with no blue or orange anywhere still play, race as ghosts and count, exactly as now

@@ -482,7 +482,16 @@ Unit: `tests/unit/cubes.test.ts` (keeps bouncing off the floor, full speed off a
 slope, no bounce off another box, held stays held); checked red with the old orange-only check.
 
 ## US-055 Cube pop-out and visuals
-Planned: Box pop-out in `src/app/editor.ts`, cube colours in `src/app/render.ts` (also used by thumbnails).
+`src/app/editor.ts`: the Box tool button opens a pop-out (`box-flyout`, buttons `fly-box-0/1/2`) like the Wall
+one; the choice is kept in `localStorage` (`2dholes.box`) and shown on the button, key 5 picks the Box tool
+with it, placed boxes carry `paint`, and the props title says Blue cube or Orange cube. `src/app/render.ts`:
+`BOX_LOOK` frame and face colours by paint, used by `drawBox` in play, the editor and thumbnails;
+`src/app/style.css` `.box-swatch` for the icons. `README.md` describes the cubes and the wider portal rule.
+
+E2E for US-052 to US-055: `tests/e2e/cubes.spec.ts` (portals on blue and orange walls built in the editor and
+none on dark grey; a thrown blue cube keeps its speed on a dark floor where a plain box stops; an orange cube
+keeps bouncing; the pop-out, key 5, the remembered choice and both colours in the thumbnail). All but the dark
+grey check went red with the sim rules and the cube colours taken back out.
 
 ## US-056 Leaderboards keep every run that still holds
 `SIM_VERSION` 5. `SAME_WITHOUT_BLUE` became `OLDER_PHYSICS` in `src/sim/sim.ts` (version 3: differs on blue

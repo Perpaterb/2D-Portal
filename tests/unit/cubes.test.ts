@@ -54,7 +54,7 @@ describe('US-052 portals on blue and orange', () => {
     expect(sim.portals[0]).toMatchObject({ cx: 0, cy: 2, n: 0 });
   });
 
-  for (const liquid of [BLUE, ORANGE, WHITE]) {
+  for (const liquid of [BLUE, ORANGE, WHITE] as const) {
     it(`US-052: a dark wall painted by liquid (${liquid === BLUE ? 'blue' : liquid === ORANGE ? 'orange' : 'white'}) takes a portal`, () => {
       const l = leftWall(DARK_WALL);
       // pour sideways at the dark left wall until its face is painted
@@ -170,7 +170,7 @@ function cube(sim: Sim): Box {
 
 describe('US-053 blue cube', () => {
   it('US-053: on a dark floor a blue cube keeps sliding; a plain box stops', () => {
-    for (const paint of [BLUE, undefined]) {
+    for (const paint of [BLUE, undefined] as const) {
       const sim = live(floorRoom(paint));
       run(sim, 10);
       const b = cube(sim);
@@ -247,7 +247,7 @@ describe('US-053 blue cube', () => {
 
 describe('US-054 orange cube', () => {
   it('US-054: dropped onto a dark floor it keeps bouncing back up; a plain box stays down', () => {
-    for (const paint of [ORANGE, undefined]) {
+    for (const paint of [ORANGE, undefined] as const) {
       const level = floorRoom(paint);
       const box = level.objects.find((o) => o.id === 90)!;
       (box as { y: number }).y = 3 * 32; // three cells up
