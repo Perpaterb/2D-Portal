@@ -19,6 +19,18 @@ describe('deployment config parity', () => {
     expect(wf).toMatch(/path: dist/);
   });
 
+  it('a Pages deploy that fails once is tried again in the same job, and a second failure still fails the run', () => {
+    const wf = read('.github/workflows/pages.yml');
+    const first = /- id: deployment\n\s*uses: actions\/deploy-pages@v4\n\s*continue-on-error: true/.exec(wf);
+    expect(first).not.toBeNull();
+    const retry = /- id: deployment_retry\n\s*if: steps\.deployment\.outcome == 'failure'\n\s*uses: actions\/deploy-pages@v4\n/.exec(wf);
+    expect(retry).not.toBeNull();
+    // the retry must not swallow its own failure, or a broken deploy would reach the smoke run as green
+    const retryStep = wf.slice(retry!.index, wf.indexOf('\n\n', retry!.index));
+    expect(retryStep).not.toContain('continue-on-error');
+    expect(wf).toContain('url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}');
+  });
+
   it('the post-deploy smoke run targets the same path the site is built for', () => {
     const wf = read('.github/workflows/pages.yml');
     const m = /smoke\.sh --target (\S+)/.exec(wf);
