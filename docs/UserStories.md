@@ -10,6 +10,7 @@ Branches:
 - `blocks-and-slopes`: US-033 (changed), US-036 to US-038 (wall pop-out, per-side colours, 45° slopes)
 - `diagonal-portals`: US-039 (portals on slopes)
 - `editor-and-timer`: US-018 (changed), US-030 to US-034 (timer on first action, Q restart, rectangle select, painted blocks, toolbar order), US-017 (changed), US-035 (no overlapping objects)
+- `colour-portals-and-cubes`: US-052 to US-056 (portals on blue and orange, blue and orange cubes, leaderboard re-check)
 
 ---
 
@@ -101,9 +102,9 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 ### US-015 Blue gel (slippery)
 - [x] Blue faces are slippery: almost no friction for the player and boxes, up to the speed cap
 
-### US-016 White paint (portal-able)
+### US-016 White paint (portal-able) (changed by US-052)
 - [x] A face painted white takes portals, including dark grey walls
-- [x] Blue or orange paint on a white wall keeps it portal-able
+- [x] Blue or orange paint on a white wall keeps it portal-able (widened by US-052: blue and orange always take portals)
 
 ### US-017 Orange paint (bounce) (changed in `editor-and-timer`)
 - [x] Orange faces bounce the player and boxes back off them with no loss of speed, capped by the speed limit
@@ -216,7 +217,7 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 - [x] Slope, then which way it faces (four rotations), then a colour
 - [x] The choice is remembered and shown on the button; 1 and 2 still pick a full white or dark wall, B and O full blue or orange
 
-### US-037 Per-side colours
+### US-037 Per-side colours (changed by US-052)
 - [x] Placing a one-side wall on an existing block recolours only that side, so all four sides of a block can differ
 - [x] On an empty cell it makes a dark grey block with that side coloured
 - [x] Each side behaves like its colour in play (white takes portals, blue is slippery, orange bounces), and liquid paints over it as usual
@@ -229,7 +230,7 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 
 ## Diagonal portals (branch `diagonal-portals`)
 
-### US-039 Portals on slopes
+### US-039 Portals on slopes (changed by US-052)
 - [x] A portal can be fired onto the white sloped face of two slopes in a line
 - [x] Going in or out of a diagonal portal turns you by 45° steps and keeps your speed (to within rounding)
 - [x] Seeing through, seamless passing and magnetism work for diagonal portals; the camera turns and eases back upright
@@ -302,3 +303,29 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 - [x] Each portal I can see through draws two lines in its colour, from its two ends outward along the edges of what I can see through it, starting at the portal (nothing between me and it)
 - [x] Both portals' views (the 2nd and 3rd worlds) get their edge lines, each in its own portal's colour
 - [x] What is visible through the portals is unchanged; only the lines are added
+
+## Colour portals and cubes (branch `colour-portals-and-cubes`)
+
+### US-052 Portals on blue and orange
+- [ ] A portal can be fired onto any blue or orange face (a blue or orange block, a blue or orange side, or a face painted blue or orange by liquid), with room for it as now (two tiles long, open space in front)
+- [ ] That includes the sloped faces of blue and orange slopes (diagonal portals)
+- [ ] Bare dark grey is the only surface that takes no portal; a dark wall painted any colour takes portals
+- [ ] Orange around a portal still bounces and blue around it is still slippery; only the mouth is a portal
+
+### US-053 Blue cube
+- [ ] A blue cube has no friction on any floor and keeps its speed in the air; on a slope it slides down and speeds up, to the speed cap
+- [ ] It stops dead on that axis against walls, closed doors, other cubes and the player; an orange face bounces it like any box
+- [ ] Otherwise it is a box: pick it up, carry it, take it through portals, press plates
+
+### US-054 Orange cube
+- [ ] An orange cube bounces off every wall, floor, ceiling, sloped face and closed door with no speed lost (capped by the speed limit), and only settles once it is barely moving
+- [ ] It does not bounce off the player or other cubes: against those it stops like a box
+- [ ] Otherwise it is a box; while held it does not bounce
+
+### US-055 Cube pop-out and visuals
+- [ ] The Box button opens a pop-out like Wall: Box, Blue cube, Orange cube; it remembers the last choice and key 5 still places it
+- [ ] Blue and orange cubes are drawn in their colours in play, in the editor and in thumbnails
+
+### US-056 Leaderboards keep every run that still holds
+- [ ] The physics version goes up to 5; runs on levels with no blue or orange anywhere still play, race as ghosts and count, exactly as now
+- [ ] Before deploy each live run on a global level with blue or orange is replayed under the new physics; a run that finishes with the same time stays, one that does not is removed

@@ -458,3 +458,24 @@ view itself is untouched. The lines are recorded in `lastViewEdges` and publishe
 (`src/app/play.ts`, `src/app/router.ts`). E2E: `tests/e2e/portals.spec.ts` (US-051: two edges per view, both
 portals, colour 40 px past the portal along each edge and none 40 px before it); checked red with the stroke
 removed.
+
+## US-052 Portals on blue and orange
+Planned: `isPortalable` in `src/sim/sim.ts` (flat faces) and the diagonal-portal check accept any face whose
+current colour (base or paint) is white, blue or orange, so only bare dark grey refuses. Editor wording in
+`src/app/editor.ts`.
+
+## US-053 Blue cube
+Planned: `BoxObj` gains an optional `paint` (absent for a plain box, so old levels keep their hash) in
+`src/sim/level.ts`; `src/sim/sim.ts` skips ground friction for a blue cube.
+
+## US-054 Orange cube
+Planned: `moveBody` treats every solid tile, slope and door hit as orange for an orange cube (not other bodies).
+
+## US-055 Cube pop-out and visuals
+Planned: Box pop-out in `src/app/editor.ts`, cube colours in `src/app/render.ts` (also used by thumbnails).
+
+## US-056 Leaderboards keep every run that still holds
+Planned: `SIM_VERSION` 5; per-version "same unless" rules in `src/sim/replay.ts` (v4 same on levels without blue
+or orange, v3 same without blue or orange); a script replays live runs under the new sim and a migration deletes
+the ones that changed.
+
