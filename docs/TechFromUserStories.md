@@ -498,5 +498,16 @@ grey check went red with the sim rules and the cube colours taken back out.
 and on colour; version 4: on colour), read by `physicsMatch` in `src/sim/replay.ts` with `levelUsesBlue` and the
 new `levelUsesColour` (`src/sim/level.ts`: blue or orange block or side, blue or orange dispenser, coloured
 cube). Unit: `tests/unit/cubes.test.ts` (plain box form and hash unchanged, what counts as colour, v4 and v3
-accepted on a plain level and refused on an orange one). Still to do: the live re-check and migration.
+accepted on a plain level and refused on an orange one).
+
+`scripts/recheck-runs.ts` (run with `npx vite-node`, public URL and key in `SUPABASE_URL` / `SUPABASE_ANON_KEY`)
+replays every live run on a level that uses colour as version 5 and keeps it only if it finishes in exactly its
+leaderboard ticks; `--sql <file>` writes the migration. It went red as it should with gravity nudged to 97 (5 of
+10 dropped). Migration `supabase/migrations/20261129000000_recheck_colour_runs.sql`: on levels with blue or
+orange (tiles, sides, dispensers, cubes) the re-checked runs move to `sim` 5 and every other older run is deleted,
+so a run sent after the check never lingers unplayable. Server: `tests/server/api.test.ts` runs the committed
+migration with `psql` (its keep list swapped for one seeded run) over plain, white-dispenser, orange block,
+blue block, orange side, orange dispenser and cube levels; checked red with orange left out of the tile test.
+E2E: `tests/e2e/global.spec.ts` (a leaderboard run turned into version 4 still watches to the same time on a
+plain level); checked red with version 4 removed from `OLDER_PHYSICS`.
 

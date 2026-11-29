@@ -336,6 +336,50 @@ describe('US-050 blue leaderboards reset', () => {
   });
 });
 
+describe('US-056 colour leaderboards re-checked', () => {
+  it('US-056: the deploy step keeps the re-checked runs (now version 5), removes other older runs on blue or orange levels, and leaves the rest', async () => {
+    const DB = process.env.DB_URL;
+    if (!DB) throw new Error('This test needs DB_URL (run scripts/test-server.sh)');
+    const room = () => ascii(['WWWWWWWWWW', 'W........W', 'W.S....F.W', 'WWWWWWWWWW']);
+    const withTile = (t: LevelData['tiles'][number]) => { const l = room(); l.tiles.push(t); return l; };
+    const withObject = (o: LevelObject) => { const l = room(); l.objects.push(o); return l; };
+    const levels: Record<string, LevelData> = {
+      plain: room(),
+      whitePour: withObject({ id: 9, kind: 'dispenser', x: 100, y: 48, liquid: 3, channel: 0, defaultOn: true, dir: 1, cap: 10 }),
+      orangeBlock: withTile([4, 0, 4]),
+      blueBlock: withTile([4, 0, 3]),
+      orangeSide: withTile([4, 0, 2, 0, [0, 4, 0, 0]]),
+      orangePour: withObject({ id: 9, kind: 'dispenser', x: 100, y: 48, liquid: ORANGE, channel: 0, defaultOn: true, dir: 1, cap: 10 }),
+      cube: withObject({ id: 9, kind: 'box', x: 100, y: 96, paint: BLUE }),
+    };
+    const ids: Record<string, string> = {};
+    const runIds: Record<string, string> = {};
+    for (const [name, level] of Object.entries(levels)) {
+      ids[name] = await seedLevel(parseLevel(level), name);
+      for (const [who, sim] of [['OLD', 4], ['NEW', 5]] as const) {
+        const r = await fetch(`${URL_}/rest/v1/runs`, {
+          method: 'POST', headers: { ...serviceHeaders, Prefer: 'return=representation' },
+          body: JSON.stringify({ level_id: ids[name], name: who, ticks: 100, replay: { ...finishingReplay(parseLevel(level)), sim } }),
+        });
+        if (!r.ok) throw new Error(`seed run: ${r.status}`);
+        if (who === 'OLD') runIds[name] = ((await r.json()) as { id: string }[])[0].id;
+      }
+    }
+    // the committed migration, with its list of re-checked live runs swapped for one seeded run
+    const file = readFileSync('supabase/migrations/20261129000000_recheck_colour_runs.sql', 'utf8');
+    const sql = file.replace(/and id in \(\s*[^)]*\)/, `and id in ('${runIds.orangeBlock}'::uuid)`);
+    expect(sql).not.toBe(file);
+    execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-q', '-c', sql]);
+    const left = async (name: string) =>
+      (await anonGet<{ name: string; replay: Replay }[]>(`runs?select=name,replay&level_id=eq.${ids[name]}&order=name`))
+        .map((r) => `${r.name}:${r.replay.sim}`).join(',');
+    expect(await left('plain')).toBe('NEW:5,OLD:4');
+    expect(await left('whitePour')).toBe('NEW:5,OLD:4');
+    expect(await left('orangeBlock')).toBe('NEW:5,OLD:5'); // re-checked: kept, moved to version 5
+    for (const name of ['blueBlock', 'orangeSide', 'orangePour', 'cube']) expect(await left(name)).toBe('NEW:5');
+  });
+});
+
 describe('US-013 verify time budget', () => {
   it('US-013: a run too heavy to re-run in time gets a clear refusal, not a crashed request', { timeout: 20000 }, async () => {
     // eight full dispensers pouring over ramps for four and a half minutes: about 1.5 s to re-run on a dev

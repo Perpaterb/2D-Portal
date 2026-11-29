@@ -357,6 +357,32 @@ test('US-024 US-029 US-030 US-049: a finish goes on the leaderboard under my nam
   expect(await page.evaluate(() => window.__holes.ghosts[0].name)).toBe('TESTER');
 });
 
+test('US-056: a run recorded with the previous physics still plays on a level with no blue or orange', async ({ page }) => {
+  await makeGlobalLevel(page, 'Plain old');
+  await page.getByTestId('play-global').click();
+  await runToFinish(page);
+  const time = (await page.getByTestId('final-time').textContent())!;
+  await expect(page.getByTestId('submit-status')).toContainText('TESTER: rank 1');
+  await page.keyboard.press('Escape');
+
+  // turn the stored run into one from physics version 4, as every run from before this change is
+  const headers = { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' };
+  const runs = (await (await fetch(`${URL_}/rest/v1/runs?select=id,replay`, { headers })).json()) as { id: string; replay: { sim: number } }[];
+  expect(runs).toHaveLength(1);
+  expect(runs[0].replay.sim).toBe(5);
+  const r = await fetch(`${URL_}/rest/v1/runs?id=eq.${runs[0].id}`, {
+    method: 'PATCH', headers, body: JSON.stringify({ replay: { ...runs[0].replay, sim: 4 } }),
+  });
+  expect(r.ok).toBe(true);
+
+  await openGlobal(page);
+  await expect(globalRow(page, 'Plain old').getByTestId('global-record')).toHaveText(`Record ${time} TESTER`);
+  await page.getByTestId('toggle-top').click();
+  await page.getByTestId('watch-run').click();
+  await expect(page.getByTestId('finish-overlay')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId('final-time')).toHaveText(time);
+});
+
 test('US-049: the first visit asks for a name and remembers it', async ({ page }) => {
   await freshApp(page, null);
   await expect(page.getByRole('dialog')).toContainText("What's your name?");

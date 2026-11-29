@@ -328,5 +328,7 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 
 ### US-056 Leaderboards keep every run that still holds
 - [x] The physics version goes up to 5; runs on levels with no blue or orange anywhere still play, race as ghosts and count, exactly as now
-- [ ] Before deploy each live run on a global level with blue or orange is replayed under the new physics; a run that finishes with the same time stays, one that does not is removed
-- [ ] Runs that stay are marked as the new physics version, so they keep playing, racing as ghosts and counting
+- [x] Before deploy each live run on a global level with blue or orange is replayed under the new physics; a run that finishes with the same time stays, one that does not is removed
+  - Checked 29 Nov 2026: all 10 live runs on the 4 levels with blue or orange still finish in their exact time, so none are removed. To be run again just before the deploy.
+- [x] Runs that stay are marked as the new physics version, so they keep playing, racing as ghosts and counting
+  - Proven on the local stack; it reaches the live leaderboards when the deploy runs the migration.
