@@ -204,6 +204,11 @@ export function levelUsesColour(level: LevelData): boolean {
   return level.objects.some((o) => (o.kind === 'dispenser' && o.liquid !== WHITE) || ((o.kind === 'box' || o.kind === 'spawner') && !!o.paint));
 }
 
+/** Whether the level has a blue or orange cube, placed or from a spawner. */
+export function levelUsesColourCubes(level: LevelData): boolean {
+  return level.objects.some((o) => (o.kind === 'box' || o.kind === 'spawner') && !!o.paint);
+}
+
 /** Whether the level has disintegrators or cube spawners, which no physics before version 5 knew. */
 export function levelUsesFields(level: LevelData): boolean {
   return level.objects.some((o) => o.kind === 'field' || o.kind === 'spawner');

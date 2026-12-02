@@ -357,3 +357,22 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 ### US-059 Leaderboards and the server
 - [x] Runs on levels with disintegrators or spawners are checked by the server like any other run
 - [x] Existing levels and runs are untouched: the physics version stays 5, and a run from older physics is never accepted on a level with these pieces
+
+## Player on coloured cubes (branch `cube-bounce-and-slide`)
+
+### US-060 Bounce off orange cubes
+- [x] Landing on a loose orange cube bounces the player back up, the same as landing on an orange floor (same speed kept, same minimum before it settles)
+- [x] Running into its side bounces them back, and hitting their head on its underside bounces them down, as an orange wall or ceiling does
+- [x] This holds for any orange cube that is not being carried, including one from a spawner, whether resting, sliding or falling
+- [x] Carrying an orange cube changes nothing: the player does not bounce off it, or off anything else because of it
+- [x] Cubes against cubes are unchanged: an orange cube still does not bounce off another cube
+
+### US-061 Slide on blue cubes
+- [x] Standing on a loose blue cube is slippery, the same as a blue floor: little grip, and holding a direction keeps building speed up to the cap
+- [x] Running into a blue cube's side stops the player, as a blue wall does now
+- [x] Carrying a blue cube changes nothing: the player keeps normal grip
+
+### US-062 Leaderboards and replays
+- [x] The physics version goes up to 6; runs from physics 5 still count on any level with no blue or orange cube and no blue or orange spawner
+- [x] On a level with one of those, runs from older physics are refused (checked 02 Dec 2026: none of the 7 live global levels has one, so no run is lost)
+- [x] The server checks runs on such levels like any other run

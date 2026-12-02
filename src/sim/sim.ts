@@ -11,15 +11,17 @@ import {
 } from './level';
 
 /** Bump whenever a change would alter the outcome of an existing replay. */
-export const SIM_VERSION = 5;
+export const SIM_VERSION = 6;
 /**
  * Older physics versions whose replays still play exactly the same on some levels: `blue` means it
- * differs from today on blue, `colour` on anything blue or orange. Version 3: blue stopped at run
- * speed; version 4: portals only went on white.
+ * differs from today on blue, `colour` on anything blue or orange, `cubes` on blue or orange cubes,
+ * `fields` on disintegrators and spawners. Version 3: blue stopped at run speed; version 4: portals
+ * only went on white; version 5: the player did not bounce off orange cubes or slip on blue ones.
  */
-export const OLDER_PHYSICS: Record<number, { blue?: boolean; colour?: boolean }> = {
-  3: { blue: true, colour: true },
-  4: { colour: true },
+export const OLDER_PHYSICS: Record<number, { blue?: boolean; colour?: boolean; cubes?: boolean; fields?: boolean }> = {
+  3: { blue: true, colour: true, cubes: true, fields: true },
+  4: { colour: true, cubes: true, fields: true },
+  5: { cubes: true },
 };
 
 // ---- tuning, all in sub-units (1 px = 256) per tick (60 Hz) ----
@@ -1344,7 +1346,8 @@ export class Sim {
         this.hitBody = true;
         this.hitTile = false;
         this.hitKey = -1;
-        this.hitPaint = 0;
+        // the player bounces off an orange cube and slips on a blue one; cubes against cubes do not
+        this.hitPaint = b === this.player ? (o as Box).paint ?? 0 : 0;
         this.hitSlope = 0;
       }
     }

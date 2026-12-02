@@ -378,7 +378,7 @@ describe('US-056 levels, versions and old runs', () => {
   });
 
   it('US-056: physics 4 runs still play on levels with no blue or orange, and are refused where there is', () => {
-    expect(SIM_VERSION).toBe(5);
+    expect(SIM_VERSION).toBe(6);
     const record = (level: LevelData) => {
       const sim = new Sim(level);
       const rec = new Recorder();

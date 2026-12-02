@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { freshApp, newLevel, buildRoom, placeStartFinish, startClock, startPlaying, drawLine } from './helpers';
+import { freshApp, newLevel, buildRoom, placeStartFinish, startClock, startPlaying, drawLine, clickCell } from './helpers';
 
 const URL_ = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -500,3 +500,44 @@ test('US-059: a level with a disintegrator goes global; the server checks a run 
   // control: the very same run as today's physics is accepted
   expect((await send(runs[0].replay.sim)).status).toBe(200);
 });
+
+test('US-062: a level with an orange cube goes global; the server takes the new physics and refuses physics 5', async ({ page }) => {
+  const id = await newLevel(page, 'Bouncy');
+  await buildRoom(page);
+  await page.locator('[data-tool=box]').click();
+  await page.getByTestId('fly-box-2').click();
+  // past the finish, so the run reaches the finish first
+  await clickCell(page, 12, 1);
+  await placeStartFinish(page);
+  await startPlaying(page);
+  await page.keyboard.down('d');
+  await expect(page.getByTestId('finish-overlay')).toBeVisible({ timeout: 10000 });
+  await page.keyboard.up('d');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('back-to-menu').click();
+  await submitToGlobal(page, id);
+  await openGlobal(page);
+  await unlocked(page);
+  await page.getByTestId('request-row').filter({ hasText: 'Bouncy' }).getByTestId('approve').click();
+  await expect(globalRow(page, 'Bouncy')).toHaveCount(1);
+  await page.getByTestId('admin-button').click();
+
+  await page.getByTestId('play-global').click();
+  await runToFinish(page);
+  await expect(page.getByTestId('submit-status')).toContainText('TESTER: rank 1');
+  await page.keyboard.press('Escape');
+
+  const headers = { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' };
+  const runs = (await (await fetch(`${URL_}/rest/v1/runs?select=level_id,replay`, { headers })).json()) as { level_id: string; replay: { sim: number } }[];
+  expect(runs).toHaveLength(1);
+  expect(runs[0].replay.sim).toBe(6);
+  const send = (sim: number) => fetch(`${URL_}/functions/v1/api`, {
+    method: 'POST', headers, body: JSON.stringify({ action: 'submit', name: 'OLDIE', levelId: runs[0].level_id, replay: { ...runs[0].replay, sim } }),
+  });
+  const old = await send(5);
+  expect(old.status).toBe(400);
+  expect(((await old.json()) as { error: string }).error).toContain('different version of the game physics');
+  // control: the very same run as today's physics is accepted
+  expect((await send(6)).status).toBe(200);
+});
+
