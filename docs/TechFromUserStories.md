@@ -511,3 +511,18 @@ blue block, orange side, orange dispenser and cube levels; checked red with oran
 E2E: `tests/e2e/global.spec.ts` (a leaderboard run turned into version 4 still watches to the same time on a
 plain level); checked red with version 4 removed from `OLDER_PHYSICS`.
 
+
+## US-057 Disintegrator block
+Planned: a `field` level object (`cx`, `cy`, like a door but never solid) in `src/sim/level.ts`. `src/sim/sim.ts`
+keeps the field cells in a set; after the boxes move, any box overlapping one is removed (and dropped from the
+player's hands); the player overlapping one closes both portals; a drop overlapping one is killed. Shots and
+collisions ignore fields. Drawn by `drawField` in `src/app/render.ts`; editor tool in `src/app/editor.ts`.
+
+## US-058 Cube spawner
+Planned: a `spawner` level object (`x`, `y` = centre of a 2×2 frame on a grid corner, optional `paint`). The sim
+makes its cube at the centre at the start and again whenever its cube is gone and the spot is clear.
+`drawSpawner` in `src/app/render.ts`; editor tool with a pop-out sharing the Box choices.
+
+## US-059 Leaderboards and the server
+Planned: `parseLevel` accepts the new kinds (the Edge Function uses the same sim, so it replays them);
+`physicsMatch` refuses older physics versions on levels with fields or spawners.
