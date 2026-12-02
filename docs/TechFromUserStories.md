@@ -555,3 +555,32 @@ the same finish, version 4 refused on field and spawner levels and still allowed
 `tests/e2e/global.spec.ts` builds a level with a disintegrator column, submits and approves it, finishes it
 for rank 1 through the real server, then sends the same run straight to the function as version 4 (400, physics
 message) and as version 5 (200); red with the `physicsMatch` check removed.
+
+## US-060 Bounce off orange cubes
+`src/sim/sim.ts` `moveAxis`: when the player (and only the player) is stopped by a cube, `hitPaint` is that
+cube's paint instead of 0, so the existing orange-face rules in `moveBody` bounce the player off an orange cube
+on every side, with the same `BOUNCE_MIN`. A carried cube is never an obstacle for the player, so it has no
+effect. Cubes against cubes still see paint 0. Unit: `tests/unit/cube-player.test.ts` (drop onto plain, blue,
+orange cubes; speed kept on the bounce; side bounce with plain and blue controls; underside bounce with a plain
+control; spawner cube; carrying an orange cube into a wall; orange cube dropped on an orange cube). Red with the
+cube paint ignored for the player, with it applied to cubes too, and with the carried cube made an obstacle.
+E2E: `tests/e2e/cube-player.spec.ts` (an orange cube placed from the Box pop-out throws a player running right
+back the other way); red with the cube paint ignored.
+
+## US-061 Slide on blue cubes
+Same change: landing on a blue cube sets `groundPaint` to blue, so `stepPlayer` uses blue grip and the build-up
+to the speed cap. Unit: slippery on a blue cube against a plain box control, speed built past running speed
+along a row of blue cubes, stopped by a blue cube's side, normal grip while carrying one. E2E: the player drops
+onto a blue cube, stands on blue, and is still sliding six ticks after letting go; red with the cube paint
+ignored.
+
+## US-062 Leaderboards and replays
+`SIM_VERSION` 6. `OLDER_PHYSICS` gains `cubes` (blue or orange cube or spawner, `levelUsesColourCubes` in
+`src/sim/level.ts`) and `fields` (moved out of the blanket check in `physicsMatch`, `src/sim/replay.ts`, so
+version 5 still counts on disintegrator levels). Version 5 differs only on coloured cubes; 3 and 4 keep every
+earlier refusal. No migration: a count of the live tables on 02 Dec 2026 found no global level with a coloured
+cube or spawner. Old version tests in `tests/unit/blue.test.ts` and `tests/unit/cubes.test.ts` now name version
+4 explicitly instead of `SIM_VERSION - 1`. Unit: what version 5 is accepted and refused on; a run that bounces
+off an orange cube replays to the same finish. E2E: `tests/e2e/global.spec.ts` approves a level with an orange
+cube, runs it for rank 1 through the real server (stored as version 6), then sends it to the function as
+version 5 (400) and 6 (200); red when version 5 is accepted on cube levels.

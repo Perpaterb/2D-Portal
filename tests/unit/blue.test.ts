@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ascii, run, live } from './helpers';
-import { Sim, IN_RIGHT, RUN_SPEED, MAX_SPEED, SIM_VERSION } from '../../src/sim/sim';
+import { Sim, IN_RIGHT, RUN_SPEED, MAX_SPEED } from '../../src/sim/sim';
 import { Recorder, runReplay, parseReplay } from '../../src/sim/replay';
 import { BLUE, BLUE_BLOCK, DARK_WALL, ORANGE, levelHash, levelUsesBlue, type LevelData, type TileKind } from '../../src/sim/level';
 
@@ -78,8 +78,8 @@ describe('US-050 blue builds speed', () => {
     };
     const plain = ascii(['WWWWWWWWWW', 'W........W', 'W.S....F.W', 'WWWWWWWWWW']);
     const { replay, ticks } = record(plain);
-    const old = { ...replay, sim: SIM_VERSION - 1 };
-    expect(parseReplay(old, plain).sim).toBe(SIM_VERSION - 1);
+    const old = { ...replay, sim: 4 };
+    expect(parseReplay(old, plain).sim).toBe(4);
     expect(runReplay(plain, old).ticks).toBe(ticks);
     expect(runReplay(plain, old)).toEqual(runReplay(plain, replay));
     // without the level to check against, only the current version is accepted
@@ -88,7 +88,7 @@ describe('US-050 blue builds speed', () => {
     const blue = ascii(['WWWWWWWWWW', 'W........W', 'W.S....F.W', 'WWWWWWWWWW']);
     blue.tiles.push([4, 0, BLUE_BLOCK]);
     const b = record(blue);
-    const oldBlue = { ...b.replay, sim: SIM_VERSION - 1 };
+    const oldBlue = { ...b.replay, sim: 4 };
     expect(() => parseReplay(oldBlue, blue)).toThrow(/different version of the game physics/);
     expect(() => runReplay(blue, oldBlue)).toThrow(/different version of the game physics/);
     // and versions that never existed are refused everywhere
