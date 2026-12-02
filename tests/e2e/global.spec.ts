@@ -369,7 +369,7 @@ test('US-056: a run recorded with the previous physics still plays on a level wi
   const headers = { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' };
   const runs = (await (await fetch(`${URL_}/rest/v1/runs?select=id,replay`, { headers })).json()) as { id: string; replay: { sim: number } }[];
   expect(runs).toHaveLength(1);
-  expect(runs[0].replay.sim).toBe(5);
+  expect(runs[0].replay.sim).toBe(6);
   const r = await fetch(`${URL_}/rest/v1/runs?id=eq.${runs[0].id}`, {
     method: 'PATCH', headers, body: JSON.stringify({ replay: { ...runs[0].replay, sim: 4 } }),
   });
