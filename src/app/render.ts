@@ -290,6 +290,9 @@ export function drawFinish(ctx: CanvasRenderingContext2D, x: number, y: number):
 }
 
 /** Frame and face colours of a plain box, a blue cube and an orange cube (by paint). */
+/** The disintegrator's colour. */
+export const FIELD_COLOUR = '#c77dff';
+
 export const BOX_LOOK: Record<number, [string, string]> = {
   0: ['#7f8b99', '#d8dfe7'],
   [BLUE]: ['#1d4fb8', '#2f7bff'],
@@ -338,6 +341,53 @@ export function drawDoor(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
   ctx.strokeRect(x + 1, y + 1, T - 2, T - 2);
 }
 
+/** A disintegrator: a see-through shimmering field filling one cell. `t` (frames) moves the shimmer. */
+export function drawField(ctx: CanvasRenderingContext2D, cx: number, cy: number, t = 0): void {
+  const x = cx * T;
+  const y = cy * T;
+  ctx.save();
+  ctx.fillStyle = FIELD_COLOUR;
+  ctx.globalAlpha = 0.18;
+  ctx.fillRect(x, y, T, T);
+  ctx.beginPath();
+  ctx.rect(x, y, T, T);
+  ctx.clip();
+  // rising streaks, staggered by cell so a line of them does not pulse in step
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = FIELD_COLOUR;
+  for (let i = 0; i < 4; i++) {
+    const sx = x + 3 + i * 8;
+    const off = (((t * 0.6 + i * 11 + (cx * 7 + cy * 13) * 5) % 40) + 40) % 40;
+    ctx.fillRect(sx, y + T - off, 2, 10);
+    ctx.fillRect(sx, y + T - off + 40, 2, 10);
+  }
+  ctx.restore();
+}
+
+/** A cube spawner: a 2×2 frame centred on (x, y), its corners in the colour of the cube it makes. */
+export function drawSpawner(ctx: CanvasRenderingContext2D, x: number, y: number, paint = 0): void {
+  const [frame, face] = BOX_LOOK[paint] ?? BOX_LOOK[0];
+  ctx.save();
+  ctx.strokeStyle = '#5e6a7b';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 4]);
+  ctx.strokeRect(x - T + 1, y - T + 1, 2 * T - 2, 2 * T - 2);
+  ctx.setLineDash([]);
+  ctx.fillStyle = frame;
+  const a = 12;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const cx = x + sx * (T - 2);
+    const cy = y + sy * (T - 2);
+    ctx.fillRect(Math.min(cx, cx - sx * a), cy - (sy > 0 ? 3 : 0), a, 3);
+    ctx.fillRect(cx - (sx > 0 ? 3 : 0), Math.min(cy, cy - sy * a), 3, a);
+  }
+  // where the cube appears
+  ctx.strokeStyle = face;
+  ctx.globalAlpha = 0.6;
+  ctx.strokeRect(x - BOX_H / SUB, y - BOX_H / SUB, (2 * BOX_H) / SUB, (2 * BOX_H) / SUB);
+  ctx.restore();
+}
+
 export function drawDispenser(
   ctx: CanvasRenderingContext2D, x: number, y: number, liquid: number, dir: number, channel: number, on: boolean,
 ): void {
@@ -369,6 +419,8 @@ export function drawLevelObject(ctx: CanvasRenderingContext2D, o: LevelObject): 
     case 'plate': return drawPlate(ctx, o.x, o.y, o.channel, false);
     case 'door': return drawDoor(ctx, o.cx, o.cy, o.channel, false);
     case 'dispenser': return drawDispenser(ctx, o.x, o.y, o.liquid, o.dir, o.channel, o.defaultOn);
+    case 'field': return drawField(ctx, o.cx, o.cy);
+    case 'spawner': return drawSpawner(ctx, o.x, o.y, o.paint ?? 0);
   }
 }
 
@@ -381,6 +433,8 @@ export function objectBounds(o: LevelObject): [number, number, number, number] {
     case 'plate': return [o.x - 16, o.y - 10, o.x + 16, o.y];
     case 'door': return [o.cx * T, o.cy * T, o.cx * T + T, o.cy * T + T];
     case 'dispenser': return [o.x - 13, o.y - 13, o.x + 13, o.y + 13];
+    case 'field': return [o.cx * T, o.cy * T, o.cx * T + T, o.cy * T + T];
+    case 'spawner': return [o.x - T, o.y - T, o.x + T, o.y + T];
   }
 }
 
@@ -489,6 +543,7 @@ function drawScene(ctx: CanvasRenderingContext2D, sim: Sim, rect: Rect, zoom: nu
   for (const f of sim.finishes) drawFinish(ctx, f.x / SUB, f.y / SUB);
   for (const pl of sim.plates) drawPlate(ctx, pl.x / SUB, pl.y / SUB, pl.channel, pl.pressed);
   for (const d of sim.dispensers) drawDispenser(ctx, d.x / SUB, d.y / SUB, d.liquid, d.dir, d.channel, d.on);
+  for (const sp of sim.spawners) drawSpawner(ctx, sp.x / SUB, sp.y / SUB, sp.paint);
 
   // entities first, walls over them, so the part of a body inside a portal mouth is hidden by
   // the wall here and drawn coming out of the other portal instead
@@ -527,6 +582,7 @@ function drawScene(ctx: CanvasRenderingContext2D, sim: Sim, rect: Rect, zoom: nu
 
   drawTiles(ctx, rect, zoom, sim.tileInfo, simFaceLook(sim));
   for (const d of sim.doors) drawDoor(ctx, d.cx, d.cy, d.channel, d.open);
+  for (const f of sim.fields) drawField(ctx, f.cx, f.cy, opt.frame);
   sim.portals.forEach((po, i) => po && drawPortal(ctx, po, i, opt.frame));
 }
 

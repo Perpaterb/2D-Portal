@@ -92,6 +92,7 @@ button { font: inherit; }
 .box-swatch { display: inline-block; box-sizing: border-box; }
 .icon-plate { height: 6px; margin: 5px 0; background: #ff5a5a; }
 .icon-door { background: repeating-linear-gradient(90deg, #ff5a5a 0 2px, transparent 2px 5px); border: 1px solid #ff5a5a; }
+.icon-field { background: repeating-linear-gradient(90deg, rgba(199, 125, 255, 0.8) 0 2px, rgba(199, 125, 255, 0.2) 2px 6px); }
 .icon-disp-blue { background: #2f7bff; border-radius: 50%; }
 .icon-disp-orange { background: #ff8a1f; border-radius: 50%; }
 .icon-disp-white { background: #f3f6fa; border-radius: 50%; }

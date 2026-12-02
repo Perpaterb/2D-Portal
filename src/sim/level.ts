@@ -110,7 +110,11 @@ export interface DispenserObj {
   dir: number; // 0 right, 1 down, 2 left, 3 up
   cap: number;
 }
-export type LevelObject = StartObj | FinishObj | BoxObj | PlateObj | DoorObj | DispenserObj;
+/** A disintegrator: one cell the player walks through but that destroys any cube touching it. */
+export interface FieldObj { id: number; kind: 'field'; cx: number; cy: number }
+/** A cube spawner: a 2×2 frame centred on (x, y) that makes its cube there, and again whenever it is destroyed. */
+export interface SpawnerObj { id: number; kind: 'spawner'; x: number; y: number; paint?: typeof BLUE | typeof ORANGE }
+export type LevelObject = StartObj | FinishObj | BoxObj | PlateObj | DoorObj | DispenserObj | FieldObj | SpawnerObj;
 export type ObjectKind = LevelObject['kind'];
 
 export interface LevelData {
@@ -159,6 +163,10 @@ function canonicalObject(o: LevelObject): LevelObject {
       return { id: o.id, kind: 'plate', x: o.x, y: o.y, channel: o.channel };
     case 'door':
       return { id: o.id, kind: 'door', cx: o.cx, cy: o.cy, channel: o.channel };
+    case 'field':
+      return { id: o.id, kind: 'field', cx: o.cx, cy: o.cy };
+    case 'spawner':
+      return o.paint ? { id: o.id, kind: 'spawner', x: o.x, y: o.y, paint: o.paint } : { id: o.id, kind: 'spawner', x: o.x, y: o.y };
     case 'dispenser':
       return {
         id: o.id,
@@ -193,14 +201,19 @@ export function levelUsesColour(level: LevelData): boolean {
     const info = tileInfo(t);
     for (const c of [BLUE_BLOCK, ORANGE_BLOCK] as const) if (info.kind === c || info.sides?.includes(c)) return true;
   }
-  return level.objects.some((o) => (o.kind === 'dispenser' && o.liquid !== WHITE) || (o.kind === 'box' && !!o.paint));
+  return level.objects.some((o) => (o.kind === 'dispenser' && o.liquid !== WHITE) || ((o.kind === 'box' || o.kind === 'spawner') && !!o.paint));
+}
+
+/** Whether the level has disintegrators or cube spawners, which no physics before version 5 knew. */
+export function levelUsesFields(level: LevelData): boolean {
+  return level.objects.some((o) => o.kind === 'field' || o.kind === 'spawner');
 }
 
 export function levelHash(level: LevelData): string {
   return new Hasher().str(JSON.stringify(canonicalLevel(level))).hex();
 }
 
-const KINDS: ObjectKind[] = ['start', 'finish', 'box', 'plate', 'door', 'dispenser'];
+const KINDS: ObjectKind[] = ['start', 'finish', 'box', 'plate', 'door', 'dispenser', 'field', 'spawner'];
 
 function isInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n) && Math.abs(n) < 2 ** 30;
@@ -228,11 +241,13 @@ export function parseLevel(raw: unknown): LevelData {
     ids.add(o.id);
     if (o.kind === 'door') {
       if (!isInt(o.cx) || !isInt(o.cy) || !isInt(o.channel)) throw new Error('Bad door');
+    } else if (o.kind === 'field') {
+      if (!isInt(o.cx) || !isInt(o.cy)) throw new Error('Bad disintegrator');
     } else if (!isInt(o.x) || !isInt(o.y)) throw new Error('Bad object position');
     if ((o.kind === 'plate' || o.kind === 'door' || o.kind === 'dispenser') && (o.channel < 0 || o.channel >= CHANNEL_COUNT)) {
       throw new Error('Bad channel');
     }
-    if (o.kind === 'box' && o.paint !== undefined && o.paint !== BLUE && o.paint !== ORANGE) throw new Error('Bad box');
+    if ((o.kind === 'box' || o.kind === 'spawner') && o.paint !== undefined && o.paint !== BLUE && o.paint !== ORANGE) throw new Error('Bad box');
     if (o.kind === 'dispenser') {
       if (![BLUE, ORANGE, WHITE].includes(o.liquid) || typeof o.defaultOn !== 'boolean' || !isInt(o.dir) || o.dir < 0 || o.dir > 3) {
         throw new Error('Bad dispenser');

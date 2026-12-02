@@ -336,22 +336,24 @@ As a player I can open the app and see a menu titled "2dholes" with **My levels*
 ## Disintegrators and cube spawners (branch `disintegrators-and-spawners`)
 
 ### US-057 Disintegrator block
-- [ ] A new **Disintegrator** in the editor fills one cell; click to place one, or drag to lay a line of them
-- [ ] The player walks straight through it
-- [ ] Any cube that touches it is destroyed: plain, blue or orange, loose, thrown, coming out of a portal, or carried by the player (the player keeps going with empty hands)
-- [ ] When the player walks into one, both their portals close
-- [ ] Portal shots pass through it to the wall behind; it never takes a portal itself
-- [ ] Liquid does not pass through: a drop that touches it vanishes and paints nothing
-- [ ] It is drawn as a see-through shimmering field in play, in the editor and in thumbnails
+- [x] A new **Disintegrator** in the editor fills one cell; click to place one, or drag to lay a line of them
+- [x] The player walks straight through it
+- [x] Any cube that touches it is destroyed: plain, blue or orange, loose, thrown, coming out of a portal, or carried by the player (the player keeps going with empty hands)
+- [x] When the player walks into one, both their portals close
+- [x] Portal shots pass through it to the wall behind; it never takes a portal itself
+- [x] Liquid does not pass through: a drop that touches it vanishes and paints nothing
+  - Chosen as the reading of "portal shots and walking through clears portals" (liquid was left unticked).
+- [x] It is drawn as a see-through shimmering field in play, in the editor and in thumbnails
 
 ### US-058 Cube spawner
-- [ ] A new **Spawner** is a 2×2 frame placed in open space; the player and cubes pass through the frame
-- [ ] It has a pop-out like Box: box, blue cube or orange cube; it remembers the last choice
-- [ ] At the start its cube appears in the middle of the frame and falls out under gravity
-- [ ] When that cube is destroyed, the spawner makes a new one in the middle; it only ever has one cube out
-- [ ] If the middle is blocked (by the player or another cube), the new cube waits until it is clear
-- [ ] Cubes placed on their own still work as now; one destroyed by a disintegrator is gone for that attempt
+- [x] A new **Spawner** is a 2×2 frame placed in open space; the player and cubes pass through the frame
+- [x] It has a pop-out like Box: box, blue cube or orange cube; it remembers the last choice
+- [x] At the start its cube appears in the middle of the frame and falls out under gravity
+- [x] When that cube is destroyed, the spawner makes a new one in the middle; it only ever has one cube out
+- [x] If the middle is blocked (by the player or another cube), the new cube waits until it is clear
+- [x] Cubes placed on their own still work as now; one destroyed by a disintegrator is gone for that attempt
+- [x] Key C picks the Spawner (key F the Disintegrator)
 
 ### US-059 Leaderboards and the server
-- [ ] Runs on levels with disintegrators or spawners are checked by the server like any other run
-- [ ] Existing levels and runs are untouched: the physics version stays 5, and a run from older physics is never accepted on a level with these pieces
+- [x] Runs on levels with disintegrators or spawners are checked by the server like any other run
+- [x] Existing levels and runs are untouched: the physics version stays 5, and a run from older physics is never accepted on a level with these pieces
