@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { freshApp, newLevel, buildRoom, placeStartFinish, startClock, startPlaying } from './helpers';
+import { freshApp, newLevel, buildRoom, placeStartFinish, startClock, startPlaying, drawLine } from './helpers';
 
 const URL_ = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -460,4 +460,43 @@ test('US-041: a finished global level shows Completed and my best, kept without 
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(g.getByTestId('global-mine')).toHaveText(`Your best ${time}`);
+});
+
+test('US-059: a level with a disintegrator goes global; the server checks a run through it and refuses one from older physics', async ({ page }) => {
+  const id = await newLevel(page, 'Through');
+  await buildRoom(page);
+  await page.getByTestId('editor-canvas').hover({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('f');
+  await drawLine(page, [5, 1], [5, -4]);
+  await placeStartFinish(page);
+  await startPlaying(page);
+  await page.keyboard.down('d');
+  await expect(page.getByTestId('finish-overlay')).toBeVisible({ timeout: 10000 });
+  await page.keyboard.up('d');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('back-to-menu').click();
+  await submitToGlobal(page, id);
+  await openGlobal(page);
+  await unlocked(page);
+  await page.getByTestId('request-row').filter({ hasText: 'Through' }).getByTestId('approve').click();
+  await expect(globalRow(page, 'Through')).toHaveCount(1);
+  await page.getByTestId('admin-button').click();
+
+  await page.getByTestId('play-global').click();
+  await runToFinish(page);
+  await expect(page.getByTestId('submit-status')).toContainText('TESTER: rank 1');
+  await page.keyboard.press('Escape');
+
+  // the same run sent again as older physics, straight to the server function, is turned away
+  const headers = { apikey: SERVICE!, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' };
+  const runs = (await (await fetch(`${URL_}/rest/v1/runs?select=level_id,replay`, { headers })).json()) as { level_id: string; replay: { sim: number } }[];
+  expect(runs).toHaveLength(1);
+  const send = (sim: number) => fetch(`${URL_}/functions/v1/api`, {
+    method: 'POST', headers, body: JSON.stringify({ action: 'submit', name: 'OLDIE', levelId: runs[0].level_id, replay: { ...runs[0].replay, sim } }),
+  });
+  const old = await send(4);
+  expect(old.status).toBe(400);
+  expect(((await old.json()) as { error: string }).error).toContain('different version of the game physics');
+  // control: the very same run as today's physics is accepted
+  expect((await send(runs[0].replay.sim)).status).toBe(200);
 });

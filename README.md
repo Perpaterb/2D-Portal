@@ -4,7 +4,9 @@ A 2D puzzle platformer for the browser: build levels, shoot portals, pour paint,
 
 - Level editor with an endless canvas, walls that do and don't take portals, boxes, blue cubes (slide
   forever) and orange cubes (bounce off everything), pressure plates, multi-lock doors and blue (slippery),
-  orange (bounce) and white paint dispensers. Portals go on white, blue and orange; only bare dark grey refuses them.
+  orange (bounce) and white paint dispensers, disintegrators (you walk through; cubes are destroyed and your
+  portals close) and cube spawners (make their cube again whenever it is destroyed). Portals go on white, blue
+  and orange; only bare dark grey refuses them.
 - Deterministic physics: every run is a replay file, and a run's time comes from re-running its replay.
 - Race a ghost of your best run, or any replay file.
 

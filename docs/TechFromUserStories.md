@@ -511,3 +511,47 @@ blue block, orange side, orange dispenser and cube levels; checked red with oran
 E2E: `tests/e2e/global.spec.ts` (a leaderboard run turned into version 4 still watches to the same time on a
 plain level); checked red with version 4 removed from `OLDER_PHYSICS`.
 
+
+## US-057 Disintegrator block
+`src/sim/level.ts`: new `field` object (`cx`, `cy`), canonical form and `parseLevel` checks. `src/sim/sim.ts`:
+`fields` (for drawing) and `fieldAt` (cell keys); never solid, so collisions and portal shots ignore them.
+Each tick after the player moves, `inField(player)` runs `closePortals()` (both portals go, anything left in a
+wall where a mouth was is freed with `unstickAll`); after the boxes move, `disintegrate()` takes every box
+touching a field out of `boxes` (held ones too, clearing `player.holding`); a drop touching one is killed after
+it moves. `stateHash` now includes the box count and ids. `src/app/render.ts`: `drawField` (violet
+`FIELD_COLOUR`, see-through with rising streaks, animated in play), in `drawLevelObject`, `objectBounds` and the
+play scene. `src/app/editor.ts`: Disintegrator tool (key F), click or drag to lay a line (`placeField`, a
+`field` stroke); doors and fields share `isCellObject` for placing, moving and replacing walls.
+`src/app/style.css`: `.icon-field`.
+
+Unit: `tests/unit/fields.test.ts` (walk through; dropped, sliding plain/blue/orange, carried and
+through-a-portal cubes destroyed, each with a control; portals close only on reaching the field; shot passes
+to the wall behind; liquid vanishes and leaves the floor unpainted, with a control). Each rule was switched off in
+turn and the matching tests went red. E2E: `tests/e2e/fields.spec.ts` (drag a line in the editor, carry a box
+through to the finish, box gone; violet pixels in the editor, in play and in the thumbnail; shot through the
+field, both portals close as the player reaches it); red with the sim rules off and with the field not drawn.
+
+## US-058 Cube spawner
+`src/sim/level.ts`: new `spawner` object (`x`, `y` = centre of the 2×2 frame, optional `paint`). `src/sim/sim.ts`:
+`spawners` (`SpawnerState`, with its current `cube`); `spawnCube` makes a box with the spawner's id and paint
+centred on the frame unless the player or a box overlaps that spot; first cubes are made once the player exists,
+and every tick a spawner with no cube tries again. `src/app/render.ts`: `drawSpawner` (dashed 2×2 frame,
+corners in the cube's frame colour, outline where the cube appears). `src/app/editor.ts`: Spawner tool (key C)
+snapping its middle to the nearest grid corner, with its own pop-out (`spawner-flyout`, `fly-spawner-0/1/2`)
+sharing the Box choices, remembered under `2dholes.spawner`; titles say Box / Blue cube / Orange cube spawner.
+
+Unit: first cube in the middle in its colour and falling; remade many times over a disintegrator, never two at
+once; never remade while it exists; waits while the player stands in the middle; a carried one destroyed comes
+back at the spawner. Red with respawning off and with the player check off. E2E: pop-out, saved paint and
+position, choice kept over a reload separately from Box, orange cubes made again and again over a floor
+disintegrator (each cube object tagged in the page so a bounce cannot count; red with disintegration off).
+
+## US-059 Leaderboards and the server
+`levelUsesFields` in `src/sim/level.ts`; `physicsMatch` in `src/sim/replay.ts` refuses every older physics
+version on a level with fields or spawners (`levelUsesColour` also counts a coloured spawner). Physics version
+stays 5: no existing level holds either piece, so no run changes. The Edge Function bundles the same sim, so it
+replays them. Unit: parse round trip keeps the hash, bad field and spawner rejected, a recorded run replays to
+the same finish, version 4 refused on field and spawner levels and still allowed on a plain one. E2E:
+`tests/e2e/global.spec.ts` builds a level with a disintegrator column, submits and approves it, finishes it
+for rank 1 through the real server, then sends the same run straight to the function as version 4 (400, physics
+message) and as version 5 (200); red with the `physicsMatch` check removed.

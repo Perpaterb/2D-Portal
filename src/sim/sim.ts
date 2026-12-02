@@ -171,6 +171,16 @@ export interface DoorState {
   open: boolean;
 }
 
+/** A cube spawner: makes its cube at (x, y) at the start and whenever the last one was destroyed. */
+export interface SpawnerState {
+  id: number;
+  x: number;
+  y: number;
+  paint: number;
+  /** its cube while that exists, else null (waiting for the middle to be clear) */
+  cube: Box | null;
+}
+
 export interface PlateState {
   id: number;
   x: number;
@@ -260,7 +270,12 @@ export class Sim {
   doorAt = new Map<number, DoorState>();
   plates: PlateState[] = [];
   dispensers: DispenserState[] = [];
+  /** cubes in play; a destroyed one is taken out of the list */
   boxes: Box[] = [];
+  /** disintegrator cells, in level order (for drawing) and as a set of cell keys */
+  fields: { cx: number; cy: number }[] = [];
+  fieldAt = new Set<number>();
+  spawners: SpawnerState[] = [];
   particles: Particle[] = [];
   portals: [Portal | null, Portal | null] = [null, null];
   channelActive: boolean[] = new Array(CHANNEL_COUNT).fill(false);
@@ -351,6 +366,15 @@ export class Sim {
         case 'dispenser':
           this.dispensers.push(this.makeDispenser(o));
           break;
+        case 'field':
+          this.fields.push({ cx: o.cx, cy: o.cy });
+          this.fieldAt.add(cellKey(o.cx, o.cy));
+          break;
+        case 'spawner': {
+          const sp: SpawnerState = { id: o.id, x: o.x * SUB, y: o.y * SUB, paint: o.paint ?? 0, cube: null };
+          this.spawners.push(sp);
+          break;
+        }
       }
     }
     this.buildGrid();
@@ -358,6 +382,8 @@ export class Sim {
       coyote: 0, jumpBuf: 0, jumping: false, holding: null, facing: 1, aimX: 1, aimY: 0,
     }) as Player;
     for (const d of this.dispensers) d.on = d.defaultOn;
+    // spawners make their first cubes once the player is in place, so a cube never starts inside them
+    for (const sp of this.spawners) this.spawnCube(sp);
   }
 
   private buildGrid(): void {
@@ -455,7 +481,10 @@ export class Sim {
     }
 
     this.stepPlayer(bits, pressed);
+    if (this.fields.length && this.inField(p)) this.closePortals();
     this.stepBoxes();
+    if (this.fields.length) this.disintegrate();
+    for (const sp of this.spawners) if (!sp.cube) this.spawnCube(sp);
     this.stepDispensers();
     this.stepParticles();
 
@@ -630,6 +659,55 @@ export class Sim {
     }
   }
 
+  // ---------------------------------------------- disintegrators, spawners
+
+  /** Whether a body overlaps any disintegrator cell (touching an edge does not count). */
+  private inField(b: Body): boolean {
+    const cx0 = fdiv(b.x - b.hw, T);
+    const cx1 = fdiv(b.x + b.hw - 1, T);
+    const cy0 = fdiv(b.y - b.hh, T);
+    const cy1 = fdiv(b.y + b.hh - 1, T);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (this.fieldAt.has(cellKey(cx, cy))) return true;
+    return false;
+  }
+
+  /** Closes both portals, freeing anything left inside a wall where a mouth was. */
+  private closePortals(): void {
+    const [a, c] = this.portals;
+    if (!a && !c) return;
+    this.portals = [null, null];
+    this.wakeAll();
+    if (a && c) {
+      this.unstickAll(a);
+      this.unstickAll(c);
+    }
+  }
+
+  /** Destroys every cube touching a disintegrator, held or not. Its spawner (if any) makes another. */
+  private disintegrate(): void {
+    const p = this.player;
+    const gone = this.boxes.filter((b) => this.inField(b));
+    if (!gone.length) return;
+    for (const b of gone) {
+      if (p.holding === b) p.holding = null;
+      for (const sp of this.spawners) if (sp.cube === b) sp.cube = null;
+    }
+    this.boxes = this.boxes.filter((b) => !gone.includes(b));
+  }
+
+  /** Makes a spawner's cube in the middle of its frame, unless the player or a cube is in the way. */
+  private spawnCube(sp: SpawnerState): void {
+    const x0 = sp.x - BOX_H;
+    const y0 = sp.y - BOX_H;
+    const x1 = sp.x + BOX_H;
+    const y1 = sp.y + BOX_H;
+    if (overlaps(this.player, x0, y0, x1, y1)) return;
+    for (const b of this.boxes) if (overlaps(b, x0, y0, x1, y1)) return;
+    const cube = this.makeBody(sp.id, sp.x, sp.y, BOX_H, BOX_H, { held: false, paint: sp.paint }) as Box;
+    sp.cube = cube;
+    this.boxes.push(cube);
+  }
+
   // ---------------------------------------------------------- dispensers
 
   private stepDispensers(): void {
@@ -714,6 +792,7 @@ export class Sim {
       pt.restKey = -1;
       const tele = pt.teleports;
       this.moveParticle(pt);
+      if (this.fields.length && !pt.dead && this.inField(pt)) this.killParticle(pt);
       // came to rest on a flat face: it may sleep, unless it has to step aside below
       settling.push(!pt.dead && pt.ground && !pt.groundSlope && pt.vx === 0 && pt.vy === 0 && pt.teleports === tele && pt.restKey >= 0 ? pt : null);
     }
@@ -1346,6 +1425,8 @@ export class Sim {
     const h = new Hasher();
     h.int(this.started ? 1 : 0).int(this.tick).int(this.finished ? 1 : 0).int(this.finishTick).int(this.rng).int(this.prevBits);
     const p = this.player;
+    h.int(this.boxes.length);
+    for (const b of this.boxes) h.int(b.id);
     for (const b of [p as Body, ...this.boxes]) h.int(b.x).int(b.y).int(b.vx).int(b.vy).int(b.ground ? 1 : 0).int(b.groundSlope);
     h.int(p.holding ? p.holding.id : -1).int(p.coyote).int(p.jumpBuf);
     for (const pt of this.particles) if (!pt.dead) h.int(pt.seq).int(pt.x).int(pt.y).int(pt.vx).int(pt.vy);

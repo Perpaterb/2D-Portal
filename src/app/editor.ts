@@ -10,13 +10,13 @@ import { TILE_PX, cellKey, keyCx, keyCy, CELL_LIMIT } from '../sim/fixed';
 import {
   WHITE_WALL, DARK_WALL, BLUE_BLOCK, ORANGE_BLOCK, BLUE, ORANGE, WHITE, DEFAULT_CAP, MIN_CAP, MAX_CAP, checkPlayable, parseLevel, levelHash,
   SLOPE_NORMALS, tileInfo, tileTuple, sameTile, normaliseTile, isOpenFace, hypFace,
-  type LevelData, type LevelObject, type TileKind, type TileInfo, type Liquid,
+  type LevelData, type LevelObject, type TileKind, type TileInfo, type Liquid, type DoorObj, type FieldObj,
 } from '../sim/level';
 import { parseReplay } from '../sim/replay';
 
 type Tool =
   | 'select' | 'erase' | 'wall'
-  | 'start' | 'finish' | 'box' | 'plate' | 'door'
+  | 'start' | 'finish' | 'box' | 'plate' | 'door' | 'field' | 'spawner'
   | 'disp-blue' | 'disp-orange' | 'disp-white';
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -28,6 +28,8 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'box', label: 'Box', key: '5' },
   { id: 'plate', label: 'Plate', key: '6' },
   { id: 'door', label: 'Door', key: '7' },
+  { id: 'field', label: 'Disintegrator', key: 'F' },
+  { id: 'spawner', label: 'Spawner', key: 'C' },
   { id: 'disp-blue', label: 'Blue gel', key: '8' },
   { id: 'disp-orange', label: 'Orange bounce', key: '9' },
   { id: 'disp-white', label: 'White paint', key: '0' },
@@ -130,10 +132,11 @@ const BOX_CHOICES: { paint: BoxPaint; name: string; title: string }[] = [
   { paint: ORANGE, name: 'Orange cube', title: 'Orange cube: bounces off everything' },
 ];
 const BOX_KEY = '2dholes.box';
+const SPAWNER_KEY = '2dholes.spawner';
 
-function loadBoxPaint(): BoxPaint {
+function loadBoxPaint(key = BOX_KEY): BoxPaint {
   try {
-    const v = Number(localStorage.getItem(BOX_KEY));
+    const v = Number(localStorage.getItem(key));
     if (BOX_CHOICES.some((c) => c.paint === v)) return v as BoxPaint;
   } catch {
     /* ignore */
@@ -141,9 +144,9 @@ function loadBoxPaint(): BoxPaint {
   return 0;
 }
 
-function storeBoxPaint(v: BoxPaint): void {
+function storeBoxPaint(v: BoxPaint, key = BOX_KEY): void {
   try {
-    localStorage.setItem(BOX_KEY, String(v));
+    localStorage.setItem(key, String(v));
   } catch {
     /* ignore */
   }
@@ -161,6 +164,11 @@ function boxIcon(paint: BoxPaint, size = 16): HTMLSpanElement {
 
 /** Remembered camera per level, so coming back from play keeps your view. */
 const camMemory = new Map<string, Camera>();
+
+/** Objects that fill one grid cell (doors and disintegrators), placed and moved by cell. */
+function isCellObject(o: LevelObject): o is DoorObj | FieldObj {
+  return o.kind === 'door' || o.kind === 'field';
+}
 
 export function showEditor(id: string): boolean {
   const stored = getLevel(id);
@@ -187,6 +195,7 @@ export function showEditor(id: string): boolean {
     let tool: Tool = 'wall';
     let wall: WallCfg = loadWall();
     let boxPaint: BoxPaint = loadBoxPaint();
+    let spawnerPaint: BoxPaint = loadBoxPaint(SPAWNER_KEY);
     let snap = loadSnap();
     let channel = 0;
     let selected: number | null = null;
@@ -243,21 +252,29 @@ export function showEditor(id: string): boolean {
     const boxIconSlot = el('span', { class: 'tool-icon icon-cube' });
     const boxLabel = el('span', { class: 'tool-label' }, 'Box');
     const boxFlyout = el('div', { class: 'flyout hidden', 'data-testid': 'box-flyout' });
+    const spawnerIconSlot = el('span', { class: 'tool-icon icon-spawner' });
+    const spawnerLabel = el('span', { class: 'tool-label' }, 'Spawner');
+    const spawnerFlyout = el('div', { class: 'flyout hidden', 'data-testid': 'spawner-flyout' });
     for (const t of TOOLS) {
       const isWall = t.id === 'wall';
       const isBox = t.id === 'box';
+      const isSpawner = t.id === 'spawner';
       const b = el('button', {
         class: 'tool', 'data-tool': t.id,
         title: isWall ? 'Wall: click for full, one side or slope, then a colour (1, 2, B, O)'
-          : isBox ? 'Box: click for a box, a blue cube or an orange cube (5)' : `${t.label} (${t.key})`,
+          : isBox ? 'Box: click for a box, a blue cube or an orange cube (5)'
+            : isSpawner ? 'Cube spawner: makes its cube again whenever it is destroyed; click to pick which cube (C)'
+              : t.id === 'field' ? 'Disintegrator: you walk through, cubes are destroyed and your portals close; drag to lay a line (F)'
+                : `${t.label} (${t.key})`,
         onclick: () => {
           setTool(t.id);
           if (isWall) toggleFlyout();
-          if (isBox) toggleBoxFlyout();
+          if (isBox) toggleBoxFlyout('box');
+          if (isSpawner) toggleBoxFlyout('spawner');
         },
       },
-      isWall ? wallIconSlot : isBox ? boxIconSlot : el('span', { class: `tool-icon icon-${t.id}` }),
-      isWall ? wallLabel : isBox ? boxLabel : el('span', { class: 'tool-label' }, t.label));
+      isWall ? wallIconSlot : isBox ? boxIconSlot : isSpawner ? spawnerIconSlot : el('span', { class: `tool-icon icon-${t.id}` }),
+      isWall ? wallLabel : isBox ? boxLabel : isSpawner ? spawnerLabel : el('span', { class: 'tool-label' }, t.label));
       toolButtons.set(t.id, b);
       toolbar.append(b);
       if (t.id === 'erase') toolbar.append(el('div', { class: 'tool-sep' }));
@@ -297,7 +314,7 @@ export function showEditor(id: string): boolean {
       flyout.replaceChildren(...rows);
     };
     function toggleFlyout() {
-      boxFlyout.classList.add('hidden');
+      closeBoxFlyout();
       if (!flyout.classList.contains('hidden')) return closeFlyout();
       flyMode = wall.mode;
       renderFlyout();
@@ -309,27 +326,38 @@ export function showEditor(id: string): boolean {
     const paintBoxButton = () => {
       boxIconSlot.replaceChildren(boxIcon(boxPaint));
       boxLabel.textContent = BOX_CHOICES.find((c) => c.paint === boxPaint)!.name;
+      spawnerIconSlot.replaceChildren(boxIcon(spawnerPaint));
+      spawnerLabel.textContent = spawnerPaint ? `${BOX_CHOICES.find((c) => c.paint === spawnerPaint)!.name} spawner` : 'Box spawner';
     };
-    const closeBoxFlyout = () => boxFlyout.classList.add('hidden');
-    function toggleBoxFlyout() {
+    const closeBoxFlyout = () => {
+      boxFlyout.classList.add('hidden');
+      spawnerFlyout.classList.add('hidden');
+    };
+    /** The Box and Spawner pop-outs: the same three cubes, each remembering its own choice. */
+    function toggleBoxFlyout(which: 'box' | 'spawner') {
       closeFlyout();
-      if (!boxFlyout.classList.contains('hidden')) return closeBoxFlyout();
-      boxFlyout.replaceChildren(el('div', { class: 'fly-step' },
-        el('div', { class: 'fly-label' }, 'Box'),
+      const fly = which === 'box' ? boxFlyout : spawnerFlyout;
+      const open = !fly.classList.contains('hidden');
+      closeBoxFlyout();
+      if (open) return;
+      const current = which === 'box' ? boxPaint : spawnerPaint;
+      fly.replaceChildren(el('div', { class: 'fly-step' },
+        el('div', { class: 'fly-label' }, which === 'box' ? 'Box' : 'Spawner makes'),
         el('div', { class: 'fly-row' }, ...BOX_CHOICES.map(({ paint, title }) =>
           el('button', {
-            class: `fly-btn ${paint === boxPaint ? 'on' : ''}`, title, 'aria-label': title, 'data-testid': `fly-box-${paint}`,
+            class: `fly-btn ${paint === current ? 'on' : ''}`, title, 'aria-label': title, 'data-testid': `fly-${which}-${paint}`,
             onclick: () => {
-              boxPaint = paint;
-              storeBoxPaint(paint);
+              if (which === 'box') boxPaint = paint;
+              else spawnerPaint = paint;
+              storeBoxPaint(paint, which === 'box' ? BOX_KEY : SPAWNER_KEY);
               paintBoxButton();
               closeBoxFlyout();
-              setTool('box');
+              setTool(which);
             },
           }, boxIcon(paint, 22))))));
-      const b = toolButtons.get('box')!;
-      boxFlyout.style.top = `${b.offsetTop - toolbar.scrollTop}px`;
-      boxFlyout.classList.remove('hidden');
+      const b = toolButtons.get(which)!;
+      fly.style.top = `${b.offsetTop - toolbar.scrollTop}px`;
+      fly.classList.remove('hidden');
     }
     paintBoxButton();
 
@@ -349,7 +377,7 @@ export function showEditor(id: string): boolean {
             nameBtn,
             el('span', { class: 'mode-chip' }, 'Creator')),
           el('div', { class: 'topbar-right' }, snapBtn, undoBtn, redoBtn, loadReplayBtn, bestBtn, playWrap)),
-        el('div', { class: 'editor-body' }, toolbar, flyout, boxFlyout, el('div', { class: 'canvas-wrap' }, canvas, status, props))));
+        el('div', { class: 'editor-body' }, toolbar, flyout, boxFlyout, spawnerFlyout, el('div', { class: 'canvas-wrap' }, canvas, status, props))));
 
     function refreshChrome() {
       snapBtn.textContent = `Snap to grid: ${snap ? 'On' : 'Off'}`;
@@ -396,7 +424,7 @@ export function showEditor(id: string): boolean {
 
     // ------------------------------------------------------------- area selection
     const shifted = (o: LevelObject, dcx: number, dcy: number): LevelObject =>
-      o.kind === 'door' ? { ...o, cx: o.cx + dcx, cy: o.cy + dcy } : { ...o, x: o.x + dcx * T, y: o.y + dcy * T };
+      isCellObject(o) ? { ...o, cx: o.cx + dcx, cy: o.cy + dcy } : { ...o, x: o.x + dcx * T, y: o.y + dcy * T };
 
     /** An object belongs to the area when the middle of its outline is inside. */
     const inArea = (a: Area, o: LevelObject) => {
@@ -441,8 +469,8 @@ export function showEditor(id: string): boolean {
       for (const [rx, ry, kind] of f.tiles) setTile(rx + f.ox, ry + f.oy, kind);
       for (const o of f.objects) {
         const c = shifted(o, f.ox, f.oy);
-        if (c.kind === 'door') {
-          objects = objects.filter((q) => !(q.kind === 'door' && q.cx === c.cx && q.cy === c.cy));
+        if (isCellObject(c)) {
+          objects = objects.filter((q) => !(isCellObject(q) && q.cx === c.cx && q.cy === c.cy));
           tiles.delete(cellKey(c.cx, c.cy));
         }
         if (c.kind === 'start') objects = objects.filter((q) => q.kind !== 'start');
@@ -633,7 +661,10 @@ export function showEditor(id: string): boolean {
         const [wx, wy] = hover;
         ctx.strokeStyle = 'rgba(54, 227, 210, 0.7)';
         ctx.lineWidth = 1.5 / cam.zoom;
-        if (tool === 'wall' || tool === 'erase' || tool === 'door' || snap) {
+        if (tool === 'spawner') {
+          const [x, y] = anchor('spawner', wx, wy);
+          ctx.strokeRect(x - T, y - T, 2 * T, 2 * T);
+        } else if (tool === 'wall' || tool === 'erase' || tool === 'door' || tool === 'field' || snap) {
           ctx.strokeRect(Math.floor(wx / T) * T, Math.floor(wy / T) * T, T, T);
         } else {
           ctx.beginPath();
@@ -673,6 +704,8 @@ export function showEditor(id: string): boolean {
       if (!snap) return [Math.round(wx), Math.round(wy)];
       const [cx, cy] = cellAt(wx, wy);
       if (kind === 'dispenser') return [cx * T + T / 2, cy * T + T / 2];
+      // a spawner's 2×2 frame lines up with the grid: its middle is on the nearest grid corner
+      if (kind === 'spawner') return [Math.round(wx / T) * T, Math.round(wy / T) * T];
       return [cx * T + T / 2, (cy + 1) * T];
     };
 
@@ -692,7 +725,7 @@ export function showEditor(id: string): boolean {
       const cur = tiles.get(k);
       if (cur && sameTile(cur, info)) return false;
       tiles.set(k, normaliseTile(info));
-      objects = objects.filter((o) => !(o.kind === 'door' && o.cx === cx && o.cy === cy));
+      objects = objects.filter((o) => !(isCellObject(o) && o.cx === cx && o.cy === cy));
       return true;
     };
 
@@ -705,6 +738,16 @@ export function showEditor(id: string): boolean {
       }
       const [cx, cy] = cellAt(wx, wy);
       return setTile(cx, cy, null);
+    };
+
+    /** Lays a disintegrator in a cell, replacing a wall there; quietly skips a cell something else is in. */
+    const placeField = (cx: number, cy: number): boolean => {
+      const o: LevelObject = { id: nextId(), kind: 'field', cx, cy };
+      if (blockedBy(o, objects)) return false;
+      tiles.delete(cellKey(cx, cy));
+      objects.push(o);
+      selected = o.id;
+      return true;
     };
 
     const placeObject = (wx: number, wy: number): boolean => {
@@ -736,6 +779,16 @@ export function showEditor(id: string): boolean {
           o = { id: id2, kind: 'door', cx, cy, channel };
           break;
         }
+        case 'field': {
+          const [cx, cy] = cellAt(wx, wy);
+          o = { id: id2, kind: 'field', cx, cy };
+          break;
+        }
+        case 'spawner': {
+          const [x, y] = anchor('spawner', wx, wy);
+          o = spawnerPaint ? { id: id2, kind: 'spawner', x, y, paint: spawnerPaint } : { id: id2, kind: 'spawner', x, y };
+          break;
+        }
         default: {
           const liquid = tool === 'disp-blue' ? BLUE : tool === 'disp-orange' ? ORANGE : WHITE;
           const [x, y] = anchor('dispenser', wx, wy);
@@ -748,7 +801,7 @@ export function showEditor(id: string): boolean {
         return false;
       }
       if (o.kind === 'start') objects = objects.filter((q) => q.kind !== 'start');
-      if (o.kind === 'door') tiles.delete(cellKey(o.cx, o.cy));
+      if (isCellObject(o)) tiles.delete(cellKey(o.cx, o.cy));
       objects.push(o);
       selected = o.id;
       return true;
@@ -756,7 +809,7 @@ export function showEditor(id: string): boolean {
 
     // stroke state
     let panning: { sx: number; sy: number; cx: number; cy: number } | null = null;
-    let stroke: { mode: 'paint' | 'erase'; last: [number, number] | null; changed: boolean; snap: string } | null = null;
+    let stroke: { mode: 'paint' | 'erase' | 'field'; last: [number, number] | null; changed: boolean; snap: string } | null = null;
     let drag: { id: number; dx: number; dy: number; moved: boolean; snap: string } | null = null;
     let areaDrag:
       | { mode: 'new'; cx: number; cy: number; moved: boolean }
@@ -776,6 +829,8 @@ export function showEditor(id: string): boolean {
         if (stroke.mode === 'erase') {
           const last = i === steps;
           stroke.changed = eraseAt(last ? wx : x * T + T / 2, last ? wy : y * T + T / 2) || stroke.changed;
+        } else if (stroke.mode === 'field') {
+          stroke.changed = placeField(x, y) || stroke.changed;
         } else {
           stroke.changed = setTile(x, y, wallTile(x, y)) || stroke.changed;
         }
@@ -804,8 +859,8 @@ export function showEditor(id: string): boolean {
         return;
       }
       if (e.button !== 0) return;
-      if (tool === 'wall') {
-        stroke = { mode: 'paint', last: null, changed: false, snap: snapshot() };
+      if (tool === 'wall' || tool === 'field') {
+        stroke = { mode: tool === 'wall' ? 'paint' : 'field', last: null, changed: false, snap: snapshot() };
         strokeTo(wx, wy);
         refreshChrome();
         return;
@@ -837,7 +892,7 @@ export function showEditor(id: string): boolean {
         }
         selected = o.id;
         if (o) {
-          const [ax, ay] = o.kind === 'door' ? [o.cx * T, o.cy * T] : [o.x, o.y];
+          const [ax, ay] = isCellObject(o) ? [o.cx * T, o.cy * T] : [o.x, o.y];
           drag = { id: o.id, dx: wx - ax, dy: wy - ay, moved: false, snap: snapshot() };
         }
         refreshChrome();
@@ -914,7 +969,7 @@ export function showEditor(id: string): boolean {
       if (drag) {
         const o = objects.find((x) => x.id === drag!.id);
         if (!o) return;
-        if (o.kind === 'door') {
+        if (isCellObject(o)) {
           const [cx, cy] = cellAt(wx - drag.dx + T / 2, wy - drag.dy + T / 2);
           if ((cx !== o.cx || cy !== o.cy) && !blockedBy({ ...o, cx, cy }, objects)) {
             o.cx = cx;
@@ -1098,6 +1153,8 @@ function titleOf(o: LevelObject): string {
     case 'box': return o.paint === BLUE ? 'Blue cube' : o.paint === ORANGE ? 'Orange cube' : 'Box';
     case 'plate': return 'Pressure plate';
     case 'door': return 'Multi-lock door';
+    case 'field': return 'Disintegrator';
+    case 'spawner': return o.paint === BLUE ? 'Blue cube spawner' : o.paint === ORANGE ? 'Orange cube spawner' : 'Box spawner';
     case 'dispenser': return `${LIQUID_NAMES[o.liquid]} dispenser`;
   }
 }
